@@ -14,12 +14,16 @@ yet catalogued.
 |---|---|
 | `tess_variable_screen.py` (v2.4) | Downloads light curves for a sky field, detrends them, and runs Lomb-Scargle and BLS period searches. It flags systematics (13.7 d orbit alias, periods shared across many stars, long periods, broken light curves) and cross-matches VSX, Gaia DR3 variability and ASAS-SN (falling back to VizieR mirrors when CDS is down). Writes ranked candidates. |
 | `pixel_check.py` (v3) | Uses TESSCut cutouts to map where in the pixels the variability is. It reports ON TARGET only if the amplitude map peaks on the star, which rules out a neighbour blending in. |
+| `pipeline.py` | **Runs everything for one field in a single command:** screen, then shortlist (drops systematics-flagged stars and those whose period isn't seen in 2+ sectors, then keeps the top 10), then pixel-check the shortlist, then characterize the stars that pass. Writes `REPORT.txt` summarizing what was kept and rejected and why. |
 | `characterize.py` | Measures the period in each sector, the epoch of maximum, the magnitude range and a suggested type (ROT/GDOR), and writes a VSX-ready spreadsheet and evidence plots. |
 
 Environment: Python 3.12 venv (`~/tess-env`) with numpy, scipy, pandas, matplotlib, astropy,
 astroquery, lightkurve and (optionally) openpyxl. Run in Spyder with `%run` (not `%runfile`), for example:
 
 ```
+%run pipeline.py --ra 120.6 --dec -50 --radius 0.25 --tmag-max 13 --max-stars 500 --out results_f2
+
+# or step by step:
 %run tess_variable_screen.py --ra 120 --dec -50 --radius 0.25 --tmag-max 13 --max-stars 500
 %run pixel_check.py --tics 238270031 238315138
 %run characterize.py --results results --tics 238270031 238315138 --discoverer "W. O. Harris III"
