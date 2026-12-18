@@ -5,6 +5,7 @@ authors:
   - family-names: Harris
     given-names: William Orson
     name-suffix: III
+    orcid: "https://orcid.org/0009-0009-2484-0112"
 repository-code: "https://github.com/willowombat/tess-variables"
 license: MIT
 keywords: [TESS, variable stars, stellar rotation]

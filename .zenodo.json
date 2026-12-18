@@ -3,9 +3,19 @@
   "upload_type": "software",
   "description": "<p>Python pipeline and results from a search of public NASA TESS full-frame-image light curves (QLP and TESS-SPOC) for previously uncatalogued variable stars, in a field centred on RA 120&deg;, Dec &minus;50&deg; (radius 0.25&deg;, Tmag &le; 13). It includes period searches, rejection of systematics, cross-matching against VSX, ASAS-SN, Gaia DR3 and WISE, pixel-level contamination checks with TESSCut, and characterisation in the format VSX submissions use.</p><p><b>New variable:</b> TYC 8143-3220-1 = TIC 238270031 = Gaia DR3 5514464573266445824 = 2MASS J08002688-4950376 (RA 08 00 26.89, Dec &minus;49 50 37.6, J2000). Type ROT (spot modulation); P = 1.5388 d (the period measured in each sector ranges from 1.524 to 1.630 d across TESS sectors 7&ndash;61); epoch of maximum BJD 2459293.3618; TESS-band range 11.743&ndash;11.754 mag. The signal is confirmed on-target at the pixel level. It is not listed in VSX, ASAS-SN, Gaia DR3 variability or WISE periodic-variable catalogues, and no literature was found in SciX/ADS (checked December 2026).</p><p>A second, weaker candidate, TYC 8143-457-1 = TIC 238315138 (P &asymp; 1.37 d, ~3.5 mmag), is included for further study.</p>",
   "creators": [
-    {"name": "Harris, William Orson, III"}
+    {
+      "name": "Harris, William Orson, III",
+      "orcid": "0009-0009-2484-0112"
+    }
   ],
-  "keywords": ["TESS", "variable stars", "stellar rotation", "starspots", "photometry", "time-series analysis"],
+  "keywords": [
+    "TESS",
+    "variable stars",
+    "stellar rotation",
+    "starspots",
+    "photometry",
+    "time-series analysis"
+  ],
   "license": "MIT",
   "language": "eng"
 }
