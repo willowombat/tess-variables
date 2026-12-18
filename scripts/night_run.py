@@ -8,8 +8,9 @@ Each night (started at 10 pm by the systemd timer, see README) it:
   - skips every field already in survey/fields_done.csv, so each night continues
     where the last one stopped
   - runs pipeline.py on the next field (screen -> shortlist -> pixel check -> characterize)
-  - does not START a field after --last-start (default 03:45), and stops a field that is
-    still running at --stop-at (default 05:00); a stopped field is retried the next night
+  - does not START a new field after --last-start (default 05:00); a field that is already
+    running is always allowed to finish (optional --stop-at hh:mm sets a hard stop instead;
+    a field stopped that way is retried the next night)
   - deletes each field's downloaded light curves afterwards, except for stars that passed
     (about a few hundred MB per field otherwise), unless --keep-cache
   - writes survey/NIGHT_<date>.txt in the morning: fields done, stars that passed,
@@ -19,7 +20,7 @@ Each night (started at 10 pm by the systemd timer, see README) it:
 Usage:
   python night_run.py                      # what the timer runs
   python night_run.py --dry-run            # show the next fields it would do, run nothing
-  python night_run.py --stop-at 06:30      # different morning cut-off
+  python night_run.py --last-start 06:00   # keep starting fields until 6 am
 """
 
 import argparse
@@ -111,7 +112,7 @@ def run_field(ra, dec, out, args, hard_stop):
     # own process group, so a timeout stops the pipeline and the script it is running
     p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     while p.poll() is None:
-        if datetime.now() >= hard_stop:
+        if hard_stop and datetime.now() >= hard_stop:
             print(f"  {hard_stop:%H:%M} reached - stopping this field (it will be retried next night)",
                   flush=True)
             os.killpg(p.pid, signal.SIGTERM)
@@ -181,8 +182,9 @@ def main():
     ap.add_argument("--max-stars", type=int, default=500)
     ap.add_argument("--shortlist", type=int, default=10)
     ap.add_argument("--discoverer", default="W. O. Harris III")
-    ap.add_argument("--last-start", default="03:45", help="don't start a new field after this time")
-    ap.add_argument("--stop-at", default="05:00", help="stop a running field at this time")
+    ap.add_argument("--last-start", default="05:00", help="don't start a new field after this time")
+    ap.add_argument("--stop-at", default=None,
+                    help="optional hard stop (hh:mm) for a running field; default: let it finish")
     ap.add_argument("--max-fields", type=int, default=50)
     ap.add_argument("--keep-cache", action="store_true")
     ap.add_argument("--skip-first", action="store_true", default=True,
@@ -195,8 +197,8 @@ def main():
     done_csv = base / "fields_done.csv"
     now = datetime.now()
     last_start = deadline_today(args.last_start, now)
-    hard_stop = deadline_today(args.stop_at, now)
-    if last_start > hard_stop:                       # e.g. started at 04:00: last_start is tomorrow
+    hard_stop = deadline_today(args.stop_at, now) if args.stop_at else None
+    if hard_stop and last_start > hard_stop:         # e.g. started at 04:00: last_start is tomorrow
         last_start = hard_stop
 
     done = load_done(done_csv)
@@ -207,8 +209,8 @@ def main():
     todo = [(ra, dec) for ra, dec in grid if field_name(ra, dec) not in finished]
 
     print(f"{now:%Y-%m-%d %H:%M}  TESS overnight survey")
-    print(f"  {len(finished)} fields done, {len(todo)} to go; no new field after {last_start:%H:%M}, "
-          f"hard stop {hard_stop:%H:%M}")
+    print(f"  {len(finished)} fields done, {len(todo)} to go; no new field after {last_start:%H:%M}"
+          + (f", hard stop {hard_stop:%H:%M}" if hard_stop else ", the last field is allowed to finish"))
     if args.dry_run:
         print("  next fields:")
         for ra, dec in todo[:10]:
