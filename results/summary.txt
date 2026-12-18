@@ -1,0 +1,10 @@
+Field: RA 120.0  Dec -50.0  radius 0.25 deg  Tmag <= 13.0
+Light curves screened: 932  stars: 110
+Stars matching known variables: 12  (see known_variables.csv)
+Unknown stars with a signal (score >= 10.0): 97
+Candidates written (top 50 unknown by priority):
+  possibly new:           50
+  possibly new, no flags: 5   <- start with these
+
+Next steps for each 'possibly new' star: open its plot, check the pixel data for
+contamination, and confirm the period in another sector or in ZTF/ASAS-SN.

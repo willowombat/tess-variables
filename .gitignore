@@ -1,0 +1,8 @@
+# downloaded light curves / cutouts (large; re-downloadable by the scripts)
+cache/
+**/cache/
+*.fits
+__pycache__/
+*.pyc
+characterize_selftest/
+selftest*/
