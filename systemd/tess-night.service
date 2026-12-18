@@ -1,0 +1,15 @@
+[Unit]
+Description=TESS overnight variable-star survey
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/woh3/Programming/tess
+ExecStart=/home/woh3/tess-env/bin/python -u /home/woh3/Programming/tess/night_run.py --stop-at 05:00
+# low priority so the computer stays responsive if you're using it
+Nice=10
+# if something hangs, systemd stops it at 5:30 regardless
+RuntimeMaxSec=7h30min
+StandardOutput=append:/home/woh3/Programming/tess/survey/night.log
+StandardError=append:/home/woh3/Programming/tess/survey/night.log

@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the TESS overnight survey at 10 pm
+
+[Timer]
+OnCalendar=*-*-* 22:00:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target
