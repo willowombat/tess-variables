@@ -49,4 +49,5 @@ to the gamma Dor temperature range, so its type is less certain.
 - [x] Pixel-level contamination check
 - [x] Characterization (`results/vsx/`)
 - [ ] Full VizieR all-catalogue + arXiv/ADS check (waiting for CDS Strasbourg to come back online)
-- [ ] Submit to AAVSO VSX
+- [x] Literature check (SciX/ADS: no papers found, Dec 2026)
+- [ ] Submit to AAVSO VSX (VSX registration closed Dec 14, 2026; waiting for VSX 2.0, planned mid-2027)

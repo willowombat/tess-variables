@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this software or these results, please cite them as below."
+title: "TESS variable-star search"
+authors:
+  - family-names: Harris
+    given-names: William Orson
+    name-suffix: III
+repository-code: "https://github.com/willowombat/tess-variables"
+license: MIT
+keywords: [TESS, variable stars, stellar rotation]
