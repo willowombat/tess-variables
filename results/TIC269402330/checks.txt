@@ -21,6 +21,14 @@ Novelty checks DONE, nothing found:
   VSX (60" radius); Gaia DR3 I/358 vclassre and vrm; Gaia DR3 non-single stars I/357; ASAS-SN variables II/366;
   WISE periodic variables J/ApJS/237/28; TESS eclipsing binaries J/ApJS/258/16; Green+2023 ellipsoidal
   J/MNRAS/522/29 (tables 2 and 3); Hunt+2025 open-cluster variables J/A+A/700/L13/tableb1; Fetherolf+2023
-  J/ApJS/268/4; TARS (Boyle+2026, beyond its 500 pc limit); SciX/ADS for the Gaia DR3 ID, the TIC ID and the position; web search.
+  J/ApJS/268/4; TARS adopted-period catalogue (Boyle+2026, table 2; scanned in full, the star is absent); SciX/ADS for the
+  Gaia DR3 ID, the TIC ID and the position; web search.
+  Full VizieR all-catalogue cone search (10", vizier.cfa.harvard.edu, 2026-12-19): 58 catalogues, all astrometry/photometry/
+  stellar-parameter surveys except two, both negative:
+    J/A+A/648/A44 (Mowlavi+2021, Gaia DR2 large-amplitude variables): listed, but every variability-type flag = 0 (not classified)
+    J/A+A/691/A242 (IJspeert+2024, TESS OBAF eclipsing binaries): full-sample table, eclipse score 0.0 (not an EB candidate)
+Note on TARS: Gaia DR2 parallax is 2.30 +/- 0.38 mas, so the star was inside the TARS selection (DR2 parallax > 2 mas) but has
+  no adopted period in their published catalogue, probably because its two periods failed their single-period quality cuts.
+  (Gaia DR3 parallax is 1.09 mas; the DR2 and DR3 values differ, consistent with the high RUWE / unresolved companion.)
 Novelty checks STILL TO DO:
-  SIMBAD (down on 2026-12-19); full VizieR all-catalogue cone search (page failed to load 2026-12-19).
+  SIMBAD (CDS and its Harvard mirror both down on 2026-12-19).

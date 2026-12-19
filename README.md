@@ -2,7 +2,7 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25392258.svg)](https://doi.org/10.5281/zenodo.25392258)
 
-> **Candidate (V1.2): TIC 269402330**, possibly a new variable with two simultaneous rotation periods (0.5278 d and 0.6208 d). SIMBAD and a full VizieR search are still to be done; see `results/TIC269402330/checks.txt`.
+> **Candidate (V1.2): TIC 269402330**, possibly a new variable with two simultaneous rotation periods (0.5278 d and 0.6208 d). a SIMBAD check is still to be done (SIMBAD was down); see `results/TIC269402330/checks.txt`.
 >
 > **Correction (V1.1):** the V1.0 claim that TYC 8143-3220-1 is a new variable was wrong. Its period was already published by the TESS All-Sky Rotation Survey (TARS; Boyle, Bouma & Mann 2026, arXiv:2603.05586). See *Status* below.
 
@@ -55,7 +55,7 @@ The scripts download them again when needed.
 | 238270031 | TYC 8143-3220-1, Gaia DR3 5514464573266445824 | 1.5388 d | 1.5376 d | **already published** (independent confirmation) |
 | 238315138 | TYC 8143-457-1, Gaia DR3 5514447294621017344 | 1.3738 d | 1.3558 d | **already published** |
 | 269477297 | Gaia DR3 5517061624033271680, Alessi 34 member | 0.3715 d | 0.3716 d | **already published** |
-| **269402330** | Gaia DR3 5517063857417850368 (RUWE 7.0, ~900 pc) | **0.5278 d + 0.6208 d, both present together** | not covered (beyond 500 pc) | **candidate new**: likely two spotted stars in one unresolved system; SIMBAD and full VizieR check pending |
+| **269402330** | Gaia DR3 5517063857417850368 (RUWE 7.0, ~900 pc) | **0.5278 d + 0.6208 d, both present together** | not listed (inside the TARS selection, but no adopted period) | **candidate new**: likely two spotted stars in one unresolved system; SIMBAD check pending |
 
 Lesson: TARS (about 1 million stars with T < 16 within 500 pc) is not in VizieR or SIMBAD yet, so it has to be checked
 directly. `tars.py` does this locally, and the survey now targets stars beyond 500 pc.
@@ -70,6 +70,7 @@ directly. `tars.py` does this locally, and the survey now targets stars beyond 5
 - [x] Archived on Zenodo, DOI 10.5281/zenodo.25392259 (Dec 18, 2026)
 - [x] Found prior publication in TARS (Dec 19, 2026); record corrected in V1.1 (DOI 10.5281/zenodo.25429105)
 - [x] TIC 269402330: two-period candidate archived in V1.2 (Dec 19, 2026)
-- [ ] TIC 269402330: SIMBAD and full VizieR all-catalogue check
+- [x] TIC 269402330: full VizieR all-catalogue check, clean (Dec 19, 2026)
+- [ ] TIC 269402330: SIMBAD check (down Dec 19, 2026)
 - [ ] Submit TIC 269402330 to VSX when VSX 2.0 opens (mid-2027)
 - [ ] Survey beyond 500 pc (outside TARS) for more new variables (VSX registration closed Dec 14, 2026; waiting for VSX 2.0, planned mid-2027)
