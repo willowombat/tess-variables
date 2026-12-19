@@ -1,0 +1,26 @@
+TIC 269402330 = Gaia DR3 5517063857417850368: candidate new variable. Checks as of 2026-12-19.
+
+Pixel-level check (TESSCut 15x15 cutouts, pixel_check.py v3):
+Signal near 0.53 d (P1):
+  sector  7: P 0.5239 d  ON TARGET, peak 10" from the star
+  sector  9: P 0.5337 d  ON TARGET, peak  4" from the star
+  sector 35: P 0.6010 d  ON TARGET, the star has its own peak (14"); a stronger variable near TIC 269402257 (Tmag 11.3) elsewhere in the cutout
+  sector 36: P 0.5361 d  ON TARGET, peak  6" from the star
+Signal near 0.62 d (P2):
+  sector 61: P 0.6207 d  ON TARGET, peak 10" from the star
+  sector 62: P 0.6201 d  ON TARGET, peak 12" from the star
+  sector 88: P 0.6222 d  ON TARGET, peak  7" from the star
+  sector 89: P 0.6236 d  ON TARGET, peak  8" from the star
+TESS pixels are 21", so both signals come from within about half a pixel of the star.
+
+Gaia DR3 within 20" (VizieR I/355/gaiadr3):
+  5517063857417850368  r=0.14"  G=13.26  BP-RP=0.72  plx=1.094 mas  RUWE=6.975  (target; high RUWE suggests an unresolved companion)
+  5517063857411500800  r=18.6"  G=18.97  (~6 mag fainter; too faint to produce the signal)
+
+Novelty checks DONE, nothing found:
+  VSX (60" radius); Gaia DR3 I/358 vclassre and vrm; Gaia DR3 non-single stars I/357; ASAS-SN variables II/366;
+  WISE periodic variables J/ApJS/237/28; TESS eclipsing binaries J/ApJS/258/16; Green+2023 ellipsoidal
+  J/MNRAS/522/29 (tables 2 and 3); Hunt+2025 open-cluster variables J/A+A/700/L13/tableb1; Fetherolf+2023
+  J/ApJS/268/4; TARS (Boyle+2026, beyond its 500 pc limit); SciX/ADS for the Gaia DR3 ID, the TIC ID and the position; web search.
+Novelty checks STILL TO DO:
+  SIMBAD (down on 2026-12-19); full VizieR all-catalogue cone search (page failed to load 2026-12-19).

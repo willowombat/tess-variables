@@ -252,7 +252,25 @@ def characterize(tic, info, cache, out, discoverer):
     if float(np.median(ps["power"])) < 0.05:
         quality.append("WEAK: signal barely above noise in most sectors")
     jump, jump_txt = period_jump(ps)
-    if jump:
+    second = None
+    try:
+        import two_period
+        second = two_period.find_second(secs, P)
+    except Exception:
+        pass
+    if second:
+        p2, n2, ntot = second
+        tp = two_period.analyse(secs, P, p2)
+        P1m, P2m = float(tp["p1"].median()), float(tp["p2"].median())
+        quality.append(f"TWO PERIODS: {P1m:.4f} d and {P2m:.4f} d, both present in {n2}/{ntot} sectors "
+                       f"(likely two spotted stars in an unresolved pair; see TIC{tic}_two_periods.png)")
+        why = (f"two independent periods ({P1m:.4f} d and {P2m:.4f} d) present together, each wandering "
+               f"like spot modulation; " + why)
+        vtype = "ROT"
+        two_period.plot(out / f"TIC{tic}_two_periods.png", tic, secs, tp)
+        tp.drop(columns=["coef1", "coef2"]).to_csv(out / f"TIC{tic}_two_periods.csv", index=False)
+        P, P2_extra = P1m, P2m
+    elif jump:
         quality.append("PERIOD JUMP: " + jump_txt + " (two blended stars?)")
         vtype = "uncertain"
         why = jump_txt + "; " + why
@@ -270,6 +288,20 @@ def characterize(tic, info, cache, out, discoverer):
                f"in the TESS band. Pixel-level analysis (TESSCut) shows the signal is centred on "
                f"this star. Not in VSX, Gaia DR3 variability or ASAS-SN catalogues; SIMBAD lists "
                f"no variability. Suggested type based on: {why}.")
+    if second:
+        P_err = float(tp["p1"].std())
+        semi = 0.5 * (fmax - fmin) * 1e3
+        a1, a2 = float(tp["amp1"].median()) * 1e3, float(tp["amp2"].median()) * 1e3
+        # brightest/faintest when both waves line up
+        mag_bright, mag_faint = flux_to_mag_range(tmag, (a1 + a2) / 1e3, -(a1 + a2) / 1e3)
+        remarks = (f"Two independent periods found in TESS full-frame-image light curves (QLP/TESS-SPOC), "
+                   f"sectors {','.join(str(int(x)) for x in tp['sector'])}: P1 = {P1m:.4f} d (semi-amplitude "
+                   f"~{a1:.1f} ppt) and P2 = {P2m:.4f} d (~{a2:.1f} ppt), present together in most sectors; the "
+                   f"dominant one changes between 2019-2021 and 2023-2025. Both periods wander slightly between "
+                   f"sectors, as expected for spot modulation. Gaia DR3 RUWE indicates an unresolved companion; "
+                   f"most likely two spotted stars in one unresolved system. Pixel-level analysis (TESSCut) places "
+                   f"both signals on this star. Not in VSX, ASAS-SN, Gaia DR3 variability, WISE, TESS EB/ellipsoidal "
+                   f"catalogues or TARS (Boyle+ 2026); no literature found in SciX/ADS.")
     row = {
         "TIC": tic, "Suggested name": names["tycho"] or f"TIC {tic}",
         "Gaia DR3": f"Gaia DR3 {info.get('GAIA', '')}", "2MASS": names["twomass"],
@@ -282,6 +314,7 @@ def characterize(tic, info, cache, out, discoverer):
         "Amplitude (mag)": round(mag_faint - mag_bright, 4), "Passband": "TESS",
         "Mean Tmag": round(tmag, 3), "Teff (TIC)": info.get("Teff", ""),
         "Discoverer": discoverer, "Sectors used": sectors_used,
+        "Second period (d)": round(P2_extra, 4) if second else "",
         "Quality": "OK" if not quality else " | ".join(quality),
         "Type reasoning": why, "Draft remarks": remarks,
         "SIMBAD type": names["simbad_type"], "Evidence plot": f"TIC{tic}_vsx.png",

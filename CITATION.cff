@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software or these results, please cite them as below."
 title: "TESS variable-star search"
-version: "1.1"
+version: "1.2"
 authors:
   - family-names: Harris
     given-names: William Orson
