@@ -84,7 +84,8 @@ def load_done(path):
 def append_row(path, row):
     df = load_done(path)
     df = df[df["field"] != row["field"]]           # replace an earlier timeout/failure
-    df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
+    new = pd.DataFrame([row], columns=DONE_COLS)
+    df = new if df.empty else pd.concat([df, new], ignore_index=True)
     df.to_csv(path, index=False)
 
 
