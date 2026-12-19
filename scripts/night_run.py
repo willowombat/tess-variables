@@ -105,7 +105,7 @@ def run_field(ra, dec, out, args, hard_stop):
            "--ra", str(ra), "--dec", str(dec), "--radius", str(args.radius),
            "--tmag-max", str(args.tmag_max), "--max-stars", str(args.max_stars),
            "--shortlist", str(args.shortlist), "--discoverer", args.discoverer,
-           "--out", str(out)]
+           "--out", str(out), "--history", str(out.parent), "--history", str(HERE / "results")]
     out.mkdir(parents=True, exist_ok=True)
     log = open(out / "pipeline.log", "w")
     log.write(" ".join(cmd) + "\n\n")
@@ -258,8 +258,12 @@ def main():
         L.append(f"{row['field']}  {row['status']:10s} {row['minutes']:5.0f} min  "
                  f"{row['candidates']} candidates, {row['shortlisted']} shortlisted, {row['passed']} passed")
         for p in passed:
-            L.append(f"    NEW?  TIC {p['TIC']}  type {p['Suggested type']}  P = {p['Period (d)']} d  "
+            q = str(p.get("Quality", "OK"))
+            tag = "NEW? " if q == "OK" else "check"
+            L.append(f"    {tag} TIC {p['TIC']}  type {p['Suggested type']}  P = {p['Period (d)']} d  "
                      f"{p['Max mag']}-{p['Min mag']} TESS mag   -> {row['field']}/vsx/")
+            if q != "OK":
+                L.append(f"          {q}")
     n_pass = sum(r["passed"] for r, _ in night)
     d_all = load_done(done_csv)
     n_ok = int((d_all["status"] == "ok").sum())

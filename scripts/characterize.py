@@ -75,6 +75,17 @@ def sector_fit(t, f, p_guess, frac=0.2):
     amp1 = math.hypot(coef[0], coef[1])
     amp2 = math.hypot(coef[2], coef[3])
     resid = f - A @ coef
+    rms = float(np.std(resid))
+    span = float(t[-1] - t[0])
+    # formal period precision (Montgomery & O'Donoghue 1999), for judging period wander
+    sigma_p = (math.sqrt(6.0 / t.size) / (math.pi * span) * rms / amp1) * p * p if amp1 > 0 else np.nan
+    # odd/even test: fold at 2P. A binary with unequal eclipses shows terms at f/2 and 3f/2.
+    wh = w / 2
+    H = np.vstack([np.sin(k * wh * t) for k in (1, 2, 3, 4)] + [np.cos(k * wh * t) for k in (1, 2, 3, 4)]
+                  + [np.ones_like(t)]).T
+    hc, *_ = np.linalg.lstsq(H, f, rcond=None)
+    half_amp = max(math.hypot(hc[0], hc[4]), math.hypot(hc[2], hc[6]))
+    half_noise = rms * math.sqrt(2.0 / t.size)
     # strongest OTHER frequency left after removing the fit (gamma Dor stars have several)
     full = np.linspace(1 / 15, 1 / 0.2, 20000)
     rp = LombScargle(t, resid).power(full)
@@ -82,7 +93,9 @@ def sector_fit(t, f, p_guess, frac=0.2):
     return dict(period=p, power=float(pw[k]), fmax=fmax, fmin=fmin, epoch_btjd=epoch,
                 harmonic_ratio=amp2 / amp1 if amp1 > 0 else np.nan,
                 resid_period=1 / full[j], resid_power=float(rp[j]),
-                ptp_ppt=(fmax - fmin) * 1e3, n=t.size, span=t[-1] - t[0])
+                ptp_ppt=(fmax - fmin) * 1e3, n=t.size, span=span, sigma_p=sigma_p,
+                odd_even=bool(half_amp > 5 * half_noise and half_amp > 0.05 * amp1),
+                half_amp_ppt=half_amp * 1e3)
 
 
 def flux_to_mag_range(tmag, fmax, fmin):
@@ -90,22 +103,51 @@ def flux_to_mag_range(tmag, fmax, fmin):
     return tmag - 2.5 * math.log10(1 + fmax), tmag - 2.5 * math.log10(1 + fmin)
 
 
+def period_jump(ps):
+    """True if the per-sector periods (sectors with a real signal) split into two groups more than
+    5% apart - e.g. 0.53 d in 2019-21 and 0.62 d in 2023-25. Usually two blended stars."""
+    P = np.sort(ps.loc[ps["power"] >= 0.1, "period"].values)
+    if len(P) < 2:
+        return False, ""
+    gaps = np.diff(P) / P[:-1]
+    i = int(np.argmax(gaps))
+    if gaps[i] > 0.05:
+        return True, f"period jumps between {P[:i + 1].mean():.4f} d and {P[i + 1:].mean():.4f} d in different sectors"
+    return False, ""
+
+
 def suggest_type(per_sector, teff):
-    """ROT vs GDOR, with the reasons. Heuristic - final call is yours (and the moderators')."""
+    """Suggested VSX type with the reasons. Returns (type, reasons, period_factor).
+    period_factor is 2 when the star looks like an eclipsing/contact binary folded at half its
+    true period. Heuristic - final call is yours (and the moderators')."""
     reasons, rot, gdor = [], 0, 0
     P = per_sector["period"].values
+    sig = per_sector["sigma_p"].values
+    stable = None
     if len(P) >= 2:
-        spread = np.std(P) / np.median(P)
-        if spread > 0.01:
+        spread = float(np.std(P))
+        typical_err = float(np.nanmedian(sig))
+        # red noise makes formal errors optimistic, so demand 10x before calling it wander
+        if spread > 10 * typical_err and spread / np.median(P) > 0.002:
+            stable = False
             rot += 2
-            reasons.append(f"period wanders {spread:.1%} between sectors (spots drift; pulsations are stable)")
+            reasons.append(f"period wanders {spread / np.median(P):.2%} between sectors, about "
+                           f"{spread / typical_err:.0f}x the measurement error (spots evolve; pulsation "
+                           f"and orbits don't)")
         else:
-            gdor += 2
-            reasons.append(f"period stable to {spread:.2%} across sectors (typical of pulsation)")
+            stable = True
+            gdor += 1
+            reasons.append(f"period steady across sectors to within the measurement error "
+                           f"({spread / np.median(P):.3%}): pulsation or a binary orbit, not spots")
+    odd_even = per_sector["odd_even"].mean() if "odd_even" in per_sector else 0
+    if stable and odd_even > 0.5:
+        reasons.append("alternate cycles differ (signal at half the frequency) in most sectors: "
+                       "eclipsing/contact binary seen at half its true period")
+        return "EW (or EA)", "; ".join(reasons), 2
     hr = np.nanmedian(per_sector["harmonic_ratio"])
     if hr > 0.15:
         rot += 1
-        reasons.append(f"strong 2nd harmonic ({hr:.2f} of the main wave): non-sinusoidal, spot-like shape")
+        reasons.append(f"strong 2nd harmonic ({hr:.2f} of the main wave): non-sinusoidal shape")
     close = ((np.abs(per_sector["resid_period"] - per_sector["period"]) / per_sector["period"] < 0.3)
              & (per_sector["resid_power"] > 0.1)).mean()
     if close > 0.5:
@@ -121,8 +163,11 @@ def suggest_type(per_sector, teff):
             reasons.append(f"Teff {teff:.0f} K: in the gamma Doradus temperature range")
         else:
             reasons.append(f"Teff {teff:.0f} K: between the two classes, not decisive")
+    if stable and np.median(P) < 1.0 and odd_even <= 0.5:
+        reasons.append("a steady period under 1 d with equal halves could also be a contact binary "
+                       "(EW) at twice this period - check before submitting")
     t = "ROT" if rot > gdor else "GDOR" if gdor > rot else "ROT or GDOR (unclear)"
-    return t, "; ".join(reasons)
+    return t, "; ".join(reasons), 1
 
 
 def sexagesimal(ra, dec):
@@ -202,7 +247,19 @@ def characterize(tic, info, cache, out, discoverer):
     fmax = float(np.median(good["fmax"]))
     fmin = float(np.median(good["fmin"]))
     mag_bright, mag_faint = flux_to_mag_range(tmag, fmax, fmin)
-    vtype, why = suggest_type(good, float(info.get("Teff", np.nan)))
+    vtype, why, pfac = suggest_type(good, float(info.get("Teff", np.nan)))
+    quality = []
+    if float(np.median(ps["power"])) < 0.05:
+        quality.append("WEAK: signal barely above noise in most sectors")
+    jump, jump_txt = period_jump(ps)
+    if jump:
+        quality.append("PERIOD JUMP: " + jump_txt + " (two blended stars?)")
+        vtype = "uncertain"
+        why = jump_txt + "; " + why
+    if len(good) < 3:
+        quality.append(f"FEW SECTORS: only {len(good)} with a clear signal")
+    if pfac == 2:
+        P, P_err = 2 * P, 2 * P_err
     ra_s, dec_s = sexagesimal(info["ra"], info["dec"])
     names = simbad_names(info["ra"], info["dec"])
     sectors_used = ",".join(str(int(s)) for s in sorted(good["sector"]))
@@ -225,6 +282,7 @@ def characterize(tic, info, cache, out, discoverer):
         "Amplitude (mag)": round(mag_faint - mag_bright, 4), "Passband": "TESS",
         "Mean Tmag": round(tmag, 3), "Teff (TIC)": info.get("Teff", ""),
         "Discoverer": discoverer, "Sectors used": sectors_used,
+        "Quality": "OK" if not quality else " | ".join(quality),
         "Type reasoning": why, "Draft remarks": remarks,
         "SIMBAD type": names["simbad_type"], "Evidence plot": f"TIC{tic}_vsx.png",
     }

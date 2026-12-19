@@ -37,7 +37,52 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-SYSTEMATIC = {"common_period", "orbit_alias", "long_period"}
+SYSTEMATIC = {"common_period", "orbit_alias", "long_period", "repeat_period"}
+PIXEL_PERIOD_TOL = 0.05        # pixel-check period must match the candidate's within 5% (or 2x / 0.5x)
+REPEAT_TOL = 0.001             # periods within 0.1% count as "the same"
+
+
+def period_history(dirs, exclude):
+    """(tic, period) for every candidate in every earlier field under `dirs`."""
+    rows = []
+    for d in dirs:
+        d = Path(d)
+        if not d.exists():
+            continue
+        for f in list(d.glob("candidates.csv")) + list(d.glob("*/candidates.csv")):
+            if f.parent.resolve() == exclude.resolve():
+                continue
+            try:
+                c = pd.read_csv(f, dtype={"tic": str}, usecols=["tic", "best_period_d"])
+                rows.append(c.assign(field=f.parent.name))
+            except Exception:
+                pass
+    return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["tic", "best_period_d", "field"])
+
+
+def flag_repeats(cand, hist):
+    """Add 'repeat_period' to stars whose period also turns up in unrelated stars in other fields
+    more often than chance allows. Instrument artefacts (e.g. 7.417 d) repeat; real stars don't."""
+    from math import exp, factorial, log
+    hist = hist.dropna(subset=["best_period_d"])
+    if hist.empty:
+        cand["repeat_matches"] = 0
+        return cand
+    n = len(hist)
+    lam = n * 2 * REPEAT_TOL / log(30 / 0.05)      # expected chance matches (log-uniform periods)
+    hp, ht = hist["best_period_d"].values, hist["tic"].values
+    matches, notes = [], []
+    for r in cand.itertuples():
+        m = (abs(hp - r.best_period_d) / r.best_period_d < REPEAT_TOL) & (ht != r.tic)
+        k = len(set(ht[m]))
+        pval = 1 - sum(exp(-lam) * lam ** i / factorial(i) for i in range(k)) if k else 1.0
+        matches.append(k)
+        notes.append(k >= 2 and pval < 1e-3)
+    cand = cand.copy()
+    cand["repeat_matches"] = matches
+    flags = cand["flags"].fillna("")
+    cand.loc[notes, "flags"] = flags[notes].apply(lambda f: (f + ",repeat_period").strip(","))
+    return cand
 
 
 def run(step, script, args):
@@ -75,23 +120,36 @@ def shortlist(cand, n, min_agree):
     return picked, d
 
 
-def pixel_verdicts(summary_csv, tics):
+def _same_period(p, p0):
+    return any(abs(p - p0 * k) / (p0 * k) < PIXEL_PERIOD_TOL for k in (1, 2, 0.5))
+
+
+def pixel_verdicts(summary_csv, tics, periods=None):
+    """PASS needs at least one ON TARGET sector at the candidate's own period (or 2x / 0.5x),
+    and no OFF TARGET sector at that period. ON TARGET at some other period doesn't count."""
     out = {}
+    periods = periods or {}
     try:
         s = pd.read_csv(summary_csv, dtype={"tic": str})
     except Exception:
         s = pd.DataFrame(columns=["tic", "verdict", "sector", "period_d"])
     for t in tics:
         r = s[s["tic"] == str(t)]
-        on = r["verdict"].str.startswith("ON TARGET").sum()
-        off = r["verdict"].str.startswith("OFF TARGET").sum()
+        p0 = periods.get(str(t))
+        match = r["period_d"].apply(lambda p: True if p0 is None else _same_period(p, p0))
+        on = (r["verdict"].str.startswith("ON TARGET") & match).sum()
+        off = (r["verdict"].str.startswith("OFF TARGET") & match).sum()
         if on and not off:
             v = "PASS"
         elif off:
             v = "FAIL"
+        elif len(r):
+            v = "FAIL (period not confirmed)"
         else:
             v = "NO DATA"
-        detail = "; ".join(f"s{int(x.sector)}: {x.verdict.split(':')[0]} (P {x.period_d:.4f} d)" for x in r.itertuples())
+        detail = "; ".join(f"s{int(x.sector)}: {x.verdict.split(':')[0]} (P {x.period_d:.4f} d"
+                           + ("" if p0 is None or _same_period(x.period_d, p0) else ", wrong period")
+                           + ")" for x in r.itertuples())
         out[str(t)] = (v, detail or "no usable cutouts")
     return out
 
@@ -123,6 +181,7 @@ def write_report(out, args, steps, cand=None, table=None, verdicts=None, char=No
         for _, r in char.iterrows():
             L.append(f"  TIC {r['TIC']}: type {r['Suggested type']}, P = {r['Period (d)']} d, "
                      f"{r['Max mag']}-{r['Min mag']} TESS mag, epoch BJD {r['Epoch of max (BJD)']}")
+            L.append(f"      quality: {r.get('Quality', 'n/a')}")
         L += ["", "Before submitting any of these: VizieR all-catalogue check and a SciX/ADS search",
               "(see README), then look at each vsx/TIC*_vsx.png by eye."]
     elif verdicts is not None:
@@ -146,6 +205,9 @@ def main():
     ap.add_argument("--min-agree", type=int, default=2, help="sectors that must agree on the period")
     ap.add_argument("--discoverer", default="W. O. Harris III")
     ap.add_argument("--skip-screen", action="store_true", help="re-use an existing screen in --out")
+    ap.add_argument("--history", action="append", default=[],
+                    help="folder(s) with earlier fields' results, for the repeated-period filter "
+                         "(night_run.py passes these; can be given several times)")
     ap.add_argument("--selftest", action="store_true", help="no network: run all steps on synthetic data")
     args = ap.parse_args()
 
@@ -177,6 +239,11 @@ def main():
 
     # 2. shortlist
     cand = pd.read_csv(cand_csv, dtype={"tic": str})
+    hist = period_history(args.history, out)
+    cand = flag_repeats(cand, hist)
+    n_rep = int(cand["flags"].fillna("").str.contains("repeat_period").sum())
+    print(f"\nRepeated-period check against {len(hist)} candidates from "
+          f"{hist['field'].nunique() if len(hist) else 0} earlier field(s): {n_rep} flagged")
     picked, table = shortlist(cand, args.shortlist, args.min_agree)
     table.to_csv(out / "shortlist.csv", index=False)
     print(f"\nShortlisted {len(picked)} of {len(cand)} candidates: {', '.join(picked['tic'])}")
@@ -194,7 +261,8 @@ def main():
         ok, mins, _ = run("pixel check", "pixel_check.py",
                           ["--candidates", cand_csv, "--tics", *picked["tic"], "--out", pc])
         steps.append(("pixel check", ok, mins))
-        verdicts = pixel_verdicts(pc / "summary.csv", picked["tic"])
+        verdicts = pixel_verdicts(pc / "summary.csv", picked["tic"],
+                                  dict(zip(picked["tic"], picked["best_period_d"])))
     passed = [t for t, (v, _) in verdicts.items() if v == "PASS"]
     print(f"\nPassed pixel check: {', '.join(passed) or 'none'}")
 
