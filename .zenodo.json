@@ -28,6 +28,12 @@
       "identifier": "10.5281/zenodo.19917941",
       "relation": "references",
       "scheme": "doi"
+    },
+    {
+      "identifier": "https://willowombat.github.io/blog/astronomy/2026/12/19/tess-variable-stars-candidate/",
+      "relation": "isDescribedBy",
+      "scheme": "url",
+      "resource_type": "publication-other"
     }
   ]
 }

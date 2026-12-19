@@ -8,6 +8,8 @@
 
 **Cite as:** Harris, W. O., III (2026). *TESS variable-star search* (V1.2). Zenodo. https://doi.org/10.5281/zenodo.25392258 (all versions; V1.1: 10.5281/zenodo.25429105) (ORCID [0009-0009-2484-0112](https://orcid.org/0009-0009-2484-0112))
 
+**Write-up:** [Hunting for new variable stars in NASA TESS data: one false start, three confirmations, one candidate](https://willowombat.github.io/blog/astronomy/2026/12/19/tess-variable-stars-candidate/) (blog post, 19 Dec 2026)
+
 A personal project, started in December 2026 by W. O. Harris III, that searches public NASA TESS
 full-frame-image light curves (QLP and TESS-SPOC HLSPs from MAST) for variable stars that aren't
 yet catalogued.
