@@ -274,7 +274,7 @@ def _kind_hint(r):
 # Data access (MAST / VizieR)
 # --------------------------------------------------------------------------------------
 
-def find_stars(ra, dec, radius_deg, tmag_max):
+def find_stars(ra, dec, radius_deg, tmag_max, max_parallax=None):
     from astroquery.mast import Catalogs
     import astropy.units as u
     from astropy.coordinates import SkyCoord
@@ -285,6 +285,12 @@ def find_stars(ra, dec, radius_deg, tmag_max):
         tic = Catalogs.query_region(c, radius=radius_deg * u.deg, catalog="TIC")
     df = tic.to_pandas()
     df = df[(df["Tmag"] <= tmag_max) & (df["objType"] == "STAR")]
+    n_all = len(df)
+    if max_parallax is not None and "plx" in df:
+        # TARS (Boyle+ 2026) already covers parallax > 2 mas; keep the stars it doesn't
+        df = df[~(df["plx"] > max_parallax)]
+        print(f"  {n_all - len(df)} stars with parallax > {max_parallax} mas skipped "
+              f"(nearer than ~{1000 / max_parallax:.0f} pc; already covered by TARS)", flush=True)
     df = df[["ID", "ra", "dec", "Tmag", "GAIA", "Teff", "rad"]].copy()
     df["ID"] = df["ID"].astype(str)
     print(f"  {len(df)} stars with Tmag <= {tmag_max}", flush=True)
@@ -817,6 +823,8 @@ def main():
     ap.add_argument("--tmag-max", type=float, default=13.0)
     ap.add_argument("--sector", type=int, default=None)
     ap.add_argument("--max-stars", type=int, default=2000)
+    ap.add_argument("--max-parallax", type=float, default=None,
+                    help="skip stars with parallax above this (mas); 2.0 skips the TARS volume (< 500 pc)")
     ap.add_argument("--top", type=int, default=50, help="unknown candidates to vet and plot")
     ap.add_argument("--min-score", type=float, default=10.0,
                     help="ignore signals weaker than this (noise-only stars score ~5)")
@@ -851,7 +859,7 @@ def main():
     if args.ra is None or args.dec is None:
         ap.error("--ra and --dec are required (or use --selftest)")
 
-    stars = find_stars(args.ra, args.dec, args.radius, args.tmag_max)
+    stars = find_stars(args.ra, args.dec, args.radius, args.tmag_max, args.max_parallax)
     obs = find_lightcurves(args.ra, args.dec, args.radius, args.sector)
     if obs.empty:
         sys.exit("No QLP / TESS-SPOC light curves found here. Try another field or sector.")

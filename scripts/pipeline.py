@@ -37,7 +37,9 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-SYSTEMATIC = {"common_period", "orbit_alias", "long_period", "repeat_period"}
+sys.path.insert(0, str(HERE))
+import tars  # noqa: E402
+SYSTEMATIC = {"common_period", "orbit_alias", "long_period", "repeat_period", "in_TARS"}
 PIXEL_PERIOD_TOL = 0.05        # pixel-check period must match the candidate's within 5% (or 2x / 0.5x)
 REPEAT_TOL = 0.001             # periods within 0.1% count as "the same"
 
@@ -176,6 +178,9 @@ def write_report(out, args, steps, cand=None, table=None, verdicts=None, char=No
         rej = rej.str.replace(r":.*", "", regex=True).replace(r"^\d+ sectors agree.*", "too few sectors agree",
                                                                  regex=True).value_counts()
         L += ["", "Not shortlisted:"] + [f"  {n:3d}  {why}" for why, n in rej.items()]
+        tn = out / "tars_check.txt"
+        if tn.exists():
+            L.append(f"  TARS (Boyle+ 2026): {tn.read_text().strip()}")
     if char is not None and len(char):
         L += ["", "PASSED - characterized (vsx/vsx_submissions.csv):"]
         for _, r in char.iterrows():
@@ -200,6 +205,8 @@ def main():
     ap.add_argument("--radius", type=float, default=0.25)
     ap.add_argument("--tmag-max", type=float, default=13.0)
     ap.add_argument("--max-stars", type=int, default=500)
+    ap.add_argument("--max-parallax", type=float, default=None,
+                    help="skip stars nearer than 1/parallax; 2.0 = beyond 500 pc, outside TARS")
     ap.add_argument("--out", default="results")
     ap.add_argument("--shortlist", type=int, default=10, help="how many candidates to pixel-check")
     ap.add_argument("--min-agree", type=int, default=2, help="sectors that must agree on the period")
@@ -226,7 +233,8 @@ def main():
             ap.error("give --ra and --dec (or --skip-screen to re-use an existing screen)")
         ok, mins, _ = run("screen", "tess_variable_screen.py",
                           ["--ra", args.ra, "--dec", args.dec, "--radius", args.radius,
-                           "--tmag-max", args.tmag_max, "--max-stars", args.max_stars, "--out", out])
+                           "--tmag-max", args.tmag_max, "--max-stars", args.max_stars, "--out", out]
+                          + (["--max-parallax", args.max_parallax] if args.max_parallax else []))
         steps.append(("screen", ok, mins))
         if not ok:
             write_report(out, args, steps)
@@ -244,6 +252,19 @@ def main():
     n_rep = int(cand["flags"].fillna("").str.contains("repeat_period").sum())
     print(f"\nRepeated-period check against {len(hist)} candidates from "
           f"{hist['field'].nunique() if len(hist) else 0} earlier field(s): {n_rep} flagged")
+    if tars.lookup() is None:
+        print("\nWARNING: no TARS lookup file - run  tars.py --download  once. Candidates are NOT "
+              "being checked against TARS.")
+        tars_note = "NOT CHECKED (run tars.py --download)"
+    else:
+        tflags = [tars.check(r.tic, r.best_period_d) for r in cand.itertuples()]
+        f0 = cand["flags"].fillna("")
+        cand["flags"] = [(f + "," + t).strip(",") if t else f for f, t in zip(f0, tflags)]
+        n_in = sum(t == "in_TARS" for t in tflags)
+        n_other = sum(t == "TARS_other_period" for t in tflags)
+        tars_note = f"{n_in} already in TARS at the same period (dropped), {n_other} in TARS at a different period (kept)"
+        print(f"TARS check: {tars_note}")
+    (out / "tars_check.txt").write_text(tars_note + "\n")
     picked, table = shortlist(cand, args.shortlist, args.min_agree)
     table.to_csv(out / "shortlist.csv", index=False)
     print(f"\nShortlisted {len(picked)} of {len(cand)} candidates: {', '.join(picked['tic'])}")

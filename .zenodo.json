@@ -1,7 +1,7 @@
 {
-  "title": "TESS variable-star search: discovery of a new spotted rotating variable, TYC 8143-3220-1 (TIC 238270031)",
+  "title": "TESS variable-star search: independent TESS period measurements for TYC 8143-3220-1 and other stars (rotation periods previously published by TARS)",
   "upload_type": "software",
-  "description": "<p>Python pipeline and results from a search of public NASA TESS full-frame-image light curves (QLP and TESS-SPOC) for previously uncatalogued variable stars, in a field centred on RA 120&deg;, Dec &minus;50&deg; (radius 0.25&deg;, Tmag &le; 13). It includes period searches, rejection of systematics, cross-matching against VSX, ASAS-SN, Gaia DR3 and WISE, pixel-level contamination checks with TESSCut, and characterisation in the format VSX submissions use.</p><p><b>New variable:</b> TYC 8143-3220-1 = TIC 238270031 = Gaia DR3 5514464573266445824 = 2MASS J08002688-4950376 (RA 08 00 26.89, Dec &minus;49 50 37.6, J2000). Type ROT (spot modulation); P = 1.5388 d (the period measured in each sector ranges from 1.524 to 1.630 d across TESS sectors 7&ndash;61); epoch of maximum BJD 2459293.3618; TESS-band range 11.743&ndash;11.754 mag. The signal is confirmed on-target at the pixel level. It is not listed in VSX, ASAS-SN, Gaia DR3 variability or WISE periodic-variable catalogues, and no literature was found in SciX/ADS (checked December 2026).</p><p>A second, weaker candidate, TYC 8143-457-1 = TIC 238315138 (P &asymp; 1.37 d, ~3.5 mmag), is included for further study.</p>",
+  "description": "<p><b>Correction (V1.1, 19 Dec 2026).</b> Version 1.0 of this record described TYC 8143-3220-1 (TIC 238270031) as a newly discovered variable. That was incorrect. Its variability and rotation period had already been published by the TESS All-Sky Rotation Survey (TARS; Boyle, Bouma &amp; Mann 2026, arXiv:2603.05586, doi:10.5281/zenodo.19917941), which gives P = 1.5376 &plusmn; 0.0065 d. TARS is not yet indexed in VizieR or SIMBAD, so the original novelty check missed it. The measurements in this record independently agree with TARS:</p><ul><li>TIC 238270031 = TYC 8143-3220-1: P = 1.5388 d here vs. 1.5376 d in TARS</li><li>TIC 238315138 = TYC 8143-457-1: 1.3738 d here vs. 1.3558 d in TARS</li><li>TIC 269477297 (Gaia DR3 5517061624033271680, member of the young open cluster Alessi 34): 0.3715 d here vs. 0.3716 d in TARS</li></ul><p>No new variable-star discovery is claimed in this version.</p><p>The record contains a Python pipeline for searching public NASA TESS full-frame-image light curves (QLP, TESS-SPOC) for periodic variables. It runs period searches, rejects instrumental systematics (including a survey-wide repeated-period filter), cross-matches VSX, ASAS-SN, Gaia DR3, WISE and TARS, checks for contamination at the pixel level with TESSCut, and characterises candidates in the format VSX submissions use. From this version on, the survey targets stars beyond 500 pc (Gaia DR2 parallax &lt; 2 mas), which fall outside the TARS sample.</p>",
   "creators": [
     {
       "name": "Harris, William Orson, III",
@@ -17,5 +17,17 @@
     "time-series analysis"
   ],
   "license": "MIT",
-  "language": "eng"
+  "language": "eng",
+  "related_identifiers": [
+    {
+      "identifier": "arXiv:2603.05586",
+      "relation": "references",
+      "scheme": "arxiv"
+    },
+    {
+      "identifier": "10.5281/zenodo.19917941",
+      "relation": "references",
+      "scheme": "doi"
+    }
+  ]
 }

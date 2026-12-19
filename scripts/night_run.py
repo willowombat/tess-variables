@@ -106,6 +106,8 @@ def run_field(ra, dec, out, args, hard_stop):
            "--tmag-max", str(args.tmag_max), "--max-stars", str(args.max_stars),
            "--shortlist", str(args.shortlist), "--discoverer", args.discoverer,
            "--out", str(out), "--history", str(out.parent), "--history", str(HERE / "results")]
+    if args.max_parallax:
+        cmd += ["--max-parallax", str(args.max_parallax)]
     out.mkdir(parents=True, exist_ok=True)
     log = open(out / "pipeline.log", "w")
     log.write(" ".join(cmd) + "\n\n")
@@ -181,6 +183,9 @@ def main():
     ap.add_argument("--rings", type=int, default=12, help="how far out the grid goes (rings x step deg)")
     ap.add_argument("--tmag-max", type=float, default=13.0)
     ap.add_argument("--max-stars", type=int, default=500)
+    ap.add_argument("--max-parallax", type=float, default=2.0,
+                    help="only stars beyond 1/parallax (default 2 mas = 500 pc, outside the TARS catalogue); "
+                         "0 = all distances")
     ap.add_argument("--shortlist", type=int, default=10)
     ap.add_argument("--discoverer", default="W. O. Harris III")
     ap.add_argument("--last-start", default="05:00", help="don't start a new field after this time")

@@ -6,3 +6,7 @@ __pycache__/
 *.pyc
 characterize_selftest/
 selftest*/
+
+# TARS catalogue download (tars.py --download)
+scripts/tars/
+tars/
