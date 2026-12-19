@@ -1,10 +1,10 @@
 # TESS variable-star search
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25392259.svg)](https://doi.org/10.5281/zenodo.25392259)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25392258.svg)](https://doi.org/10.5281/zenodo.25392258)
 
 > **Correction (V1.1):** the V1.0 claim that TYC 8143-3220-1 is a new variable was wrong. Its period was already published by the TESS All-Sky Rotation Survey (TARS; Boyle, Bouma & Mann 2026, arXiv:2603.05586). See *Status* below.
 
-**Cite as:** Harris, W. O., III (2026). *TESS variable-star search* (V1.1). Zenodo. https://doi.org/10.5281/zenodo.25392259 (ORCID [0009-0009-2484-0112](https://orcid.org/0009-0009-2484-0112))
+**Cite as:** Harris, W. O., III (2026). *TESS variable-star search* (V1.1). Zenodo. https://doi.org/10.5281/zenodo.25392258 (all versions; V1.1: 10.5281/zenodo.25429105) (ORCID [0009-0009-2484-0112](https://orcid.org/0009-0009-2484-0112))
 
 A personal project, started in December 2026 by W. O. Harris III, that searches public NASA TESS
 full-frame-image light curves (QLP and TESS-SPOC HLSPs from MAST) for variable stars that aren't
@@ -65,5 +65,5 @@ directly. `tars.py` does this locally, and the survey now targets stars beyond 5
 - [ ] Full VizieR all-catalogue + arXiv/ADS check (waiting for CDS Strasbourg to come back online)
 - [x] Literature check (SciX/ADS: no papers found, Dec 2026)
 - [x] Archived on Zenodo, DOI 10.5281/zenodo.25392259 (Dec 18, 2026)
-- [x] Found prior publication in TARS (Dec 19, 2026); record corrected in V1.1
+- [x] Found prior publication in TARS (Dec 19, 2026); record corrected in V1.1 (DOI 10.5281/zenodo.25429105)
 - [ ] Survey beyond 500 pc (outside TARS) for genuinely new variables (VSX registration closed Dec 14, 2026; waiting for VSX 2.0, planned mid-2027)
