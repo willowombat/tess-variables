@@ -289,12 +289,15 @@ def characterize(tic, info, cache, out, discoverer):
     names = simbad_names(info["ra"], info["dec"])
     sectors_used = ",".join(str(int(s)) for s in sorted(good["sector"]))
     pmin, pmax = good["period"].min(), good["period"].max()
+    st = names["simbad_type"]
+    simbad_txt = ("SIMBAD could not be checked (service unavailable)" if "unavailable" in st
+                  else f"SIMBAD object type: {st}")
     remarks = (f"Variability found in TESS full-frame-image light curves (QLP/TESS-SPOC), "
                f"sectors {sectors_used}. Period measured per sector ranges {pmin:.4f}-{pmax:.4f} d; "
                f"value given is the median. Semi-amplitude about {0.5 * (fmax - fmin) * 1e3:.1f} ppt "
                f"in the TESS band. Pixel-level analysis (TESSCut) shows the signal is centred on "
-               f"this star. Not in VSX, Gaia DR3 variability or ASAS-SN catalogues; SIMBAD lists "
-               f"no variability. Suggested type based on: {why}.")
+               f"this star. Not in VSX, Gaia DR3 variability or ASAS-SN catalogues; "
+               f"{simbad_txt}. Suggested type based on: {why}.")
     if second:
         P_err = float(tp["p1"].std())
         semi = 0.5 * (fmax - fmin) * 1e3

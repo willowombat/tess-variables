@@ -1,0 +1,54 @@
+Candidate new variables from the overnight survey of 19-20 December 2026 (V1.3)
+W. O. Harris III, ORCID 0009-0009-2484-0112
+
+STATUS: CANDIDATES. None of these is claimed as a confirmed new discovery. The SIMBAD
+check is incomplete for three of the five (SIMBAD at CDS was down 19-20 Dec 2026), and
+no spectroscopy has been done.
+
+Survey: 14 fields around RA 118-120, Dec -49 to -51 (TESS sectors 7-9, 34-36, 61-62, 88-89),
+stars with Tmag <= 13 and Gaia DR2 parallax < 2 mas (beyond ~500 pc, i.e. outside the TARS
+rotation catalogue). 18 stars passed the pixel check; after the checks below, these 5 remain.
+
+| TIC | Other ID | Gaia DR3 | Type (suggested) | Period (d) | Ampl. (TESS mag) | Tmag | Teff (TIC) |
+|---|---|---|---|---|---|---|---|
+| 269069179 | - | 5517031284381868416 | DSCT | 0.1695 | 0.005 | 9.8 | 6948 |
+| 269338729 | TYC 8143-2597-1 | 5517150783251948672 | ACV: or EW: (uncertain) | 1.0396 | 0.009 | 12.0 | 9991 |
+| 269564720 | - | 5514053218478328832 | DSCT | 0.0595 | 0.006 | 11.3 | 7725 |
+| 269336622 | - | 5514043602053097600 | DSCT | 0.0843 | 0.004 | 11.6 | 6925 |
+| 269182082 | TYC 8143-2928-1 | 5517334818313257600 | uncertain (ROT or Ae/Be) | 0.8285 | 0.004 | 10.5 | 8012 |
+
+Full details (coordinates, epochs, sectors, reasoning): candidates.csv
+Plots: plots/ (screening), vsx/ (per-sector periods and phase folds), pixel_checks/ (sector 88).
+Note: the plots in vsx/ were drawn before the delta Scuti fix and may still print "GDOR" for
+the three short-period stars; the type in candidates.csv is the current one.
+
+CHECKS DONE (20 Dec 2026), all five
+- Signal centred on the target in TESSCut pixel maps, period matching the light curve, no
+  OFF-target sector; no much brighter star nearby.
+- Period seen in 2+ sectors; not one of the survey's recurring systematic periods.
+- Not in VSX, Gaia DR3 variability (vari_classifier_result), ASAS-SN variables.
+- Not in TARS (Boyle, Bouma & Mann 2026), and outside its 500 pc selection.
+- Not in the TESS-era catalogues Kliapets+ 2025 (J/A+A/703/A240), Prsa+ 2022 TESS EBs
+  (J/ApJS/258/16), Green+ 2023 ellipsoidal candidates (J/MNRAS/522/29/table3),
+  Fetherolf+ 2023 (J/ApJS/268/4).
+- VizieR all-catalogue cone search (10"): no variability catalogue lists them. Entries found
+  are surveys and stellar-parameter catalogues only (TIC, Gaia, GALAH, eROSITA X-ray for
+  269182082 and 269564720, etc.). TIC 269069179 has IsSystematic=1 in the TEQUILA
+  catalogue; that is not a variability classification, but is noted here for caution.
+- SciX/ADS full text: 0 papers for any TIC number, Tycho name, or Gaia DR2/DR3 source ID
+  (search verified with a positive control).
+
+NOT YET DONE
+- SIMBAD for 269069179, 269564720, 269336622 (down). For 269338729 (type *) and 269182082
+  (type Pe*, emission-line star) SIMBAD answered during the night run and gave no
+  variability type.
+- SciX positional search (needs SIMBAD).
+- Confirming the type of 269338729 (alpha2 CVn vs binary at 2.079 d) and 269182082.
+
+DROPPED FROM LAST NIGHT'S LIST, and why
+- TIC 238400613 and 238400610 (8" apart, same 1.0982 d signal; a blend of one star): already
+  published by Kliapets+ 2025 as a g-mode (gamma Dor) pulsator candidate.
+- TIC 238493476: already published by Kliapets+ 2025 (p-mode pulsator candidate).
+- TIC 269251205: already published by Kliapets+ 2025 (hybrid pulsator, 17.82 c/d = our period).
+- TIC 268971831: light from a 4.6 mag star (NSV 17652) 57" away; not a real variable.
+- TIC 238289764, 268970854, 269068621: signals too weak (1-2 mmag) to propose.
