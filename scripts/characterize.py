@@ -364,7 +364,7 @@ def plot(png, tic, sec, best, P, row, ps, good):
     ax[1].set(xlabel="Year", ylabel="Period (d)", title="Period in each sector")
     ax[1].legend(fontsize=8)
 
-    freq = np.linspace(1 / 15, 1 / 0.1, 20000)
+    freq = np.linspace(1 / 15, max(1 / 0.1, 4.6 / p_sec), 40000)   # reach past 2x the signal for short periods
     pw = LombScargle(t, f).power(freq)
     ax[2].plot(freq, pw, "k-", lw=0.6)
     for k, ls in ((1, "-"), (2, "--")):
