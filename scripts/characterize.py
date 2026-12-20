@@ -140,6 +140,13 @@ def suggest_type(per_sector, teff):
             reasons.append(f"period steady across sectors to within the measurement error "
                            f"({spread / np.median(P):.3%}): pulsation or a binary orbit, not spots")
     odd_even = per_sector["odd_even"].mean() if "odd_even" in per_sector else 0
+    Pm = float(np.median(P))
+    if Pm < 0.3 and odd_even <= 0.5 and not (np.isfinite(teff) and teff < 6000):
+        # no normal star rotates in a few hours; at these periods and temperatures it's pulsation
+        reasons.append(f"period {Pm * 24:.1f} h is in the delta Scuti range (0.02-0.3 d)"
+                       + (f"; Teff {teff:.0f} K fits (A-F star)" if np.isfinite(teff) else ""))
+        reasons.append("check for several unrelated frequencies (typical of delta Scuti) vs one (HADS/SX Phe)")
+        return "DSCT", "; ".join(reasons), 1
     if stable and odd_even > 0.5:
         reasons.append("alternate cycles differ (signal at half the frequency) in most sectors: "
                        "eclipsing/contact binary seen at half its true period")

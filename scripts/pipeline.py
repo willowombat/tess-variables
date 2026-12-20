@@ -39,7 +39,39 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import tars  # noqa: E402
-SYSTEMATIC = {"common_period", "orbit_alias", "long_period", "repeat_period", "in_TARS"}
+SYSTEMATIC = {"common_period", "orbit_alias", "long_period", "repeat_period", "in_TARS", "bright_contaminant"}
+CONTAMINANT_DMAG = 4.0         # a neighbour this many mag brighter (within the screen's 3-pixel search) swamps the target
+BLEND_SEP_AS = 21.0            # two passed stars closer than one TESS pixel with the same period = one system
+
+
+def flag_bright_contaminants(cand):
+    """'G=4.6 at 57" (target G=12.3)' -> flag stars with a neighbour >= CONTAMINANT_DMAG mag brighter.
+    Its scattered light and saturation bleed can imprint large fake signals on the target."""
+    import re
+    cand = cand.copy()
+    out = []
+    for r in cand.itertuples():
+        m = re.match(r'G=([\d.]+) at (\d+)" \(target G=([\d.]+)\)', str(getattr(r, "brightest_neighbor", "")))
+        out.append(bool(m) and float(m.group(3)) - float(m.group(1)) >= CONTAMINANT_DMAG)
+    f0 = cand["flags"].fillna("")
+    cand["flags"] = [(f + ",bright_contaminant").strip(",") if o else f for f, o in zip(f0, out)]
+    return cand
+
+
+def blend_pairs(rows):
+    """rows: list of dicts with tic, ra, dec, period. Returns {tic: note} for stars that share a period
+    (within 0.5%, or 2x) with another passed star less than one TESS pixel away."""
+    import math
+    notes = {}
+    for i, a in enumerate(rows):
+        for b in rows[i + 1:]:
+            sep = 3600 * math.hypot((a["ra"] - b["ra"]) * math.cos(math.radians(a["dec"])), a["dec"] - b["dec"])
+            same = any(abs(a["period"] - b["period"] * k) / (b["period"] * k) < 0.005 for k in (1, 2, 0.5))
+            if same and sep < BLEND_SEP_AS:
+                for x, y in ((a, b), (b, a)):
+                    notes[x["tic"]] = (f"BLEND PAIR: same period as TIC {y['tic']} only {sep:.0f}\" away "
+                                       f"(under one TESS pixel) - one system; TESS can't tell which star varies")
+    return notes
 PIXEL_PERIOD_TOL = 0.05        # pixel-check period must match the candidate's within 5% (or 2x / 0.5x)
 REPEAT_TOL = 0.001             # periods within 0.1% count as "the same"
 
@@ -141,7 +173,10 @@ def pixel_verdicts(summary_csv, tics, periods=None):
         match = r["period_d"].apply(lambda p: True if p0 is None else _same_period(p, p0))
         on = (r["verdict"].str.startswith("ON TARGET") & match).sum()
         off = (r["verdict"].str.startswith("OFF TARGET") & match).sum()
-        if on and not off:
+        off_any = r["verdict"].str.startswith("OFF TARGET").sum()
+        # an OFF TARGET sector counts against the star even at a different period: if the light in its
+        # aperture is dominated by something else in that sector, its light curve can't be trusted either
+        if on and not off and on > off_any:
             v = "PASS"
         elif off:
             v = "FAIL"
@@ -249,6 +284,10 @@ def main():
     cand = pd.read_csv(cand_csv, dtype={"tic": str})
     hist = period_history(args.history, out)
     cand = flag_repeats(cand, hist)
+    cand = flag_bright_contaminants(cand)
+    n_bc = int(cand["flags"].fillna("").str.contains("bright_contaminant").sum())
+    if n_bc:
+        print(f"Bright-contaminant check: {n_bc} star(s) next to a neighbour >= {CONTAMINANT_DMAG:.0f} mag brighter (dropped)")
     n_rep = int(cand["flags"].fillna("").str.contains("repeat_period").sum())
     print(f"\nRepeated-period check against {len(hist)} candidates from "
           f"{hist['field'].nunique() if len(hist) else 0} earlier field(s): {n_rep} flagged")
@@ -300,6 +339,15 @@ def main():
         f = out / "vsx" / "vsx_submissions.csv"
         if ok and f.exists():
             char = pd.read_csv(f, dtype={"TIC": str})
+            rows = [dict(tic=str(r["TIC"]), ra=float(r["RA deg"]), dec=float(r["Dec deg"]), period=float(r["Period (d)"]))
+                    for _, r in char.iterrows()]
+            notes = blend_pairs(rows)
+            if notes:
+                q = char["Quality"].fillna("OK").astype(str)
+                char["Quality"] = [((qq if qq != "OK" else "") + (" | " if qq != "OK" else "") + notes[t])
+                                   if t in notes else qq for t, qq in zip(char["TIC"], q)]
+                char.to_csv(f, index=False)
+                print(f"Blend pairs: {', '.join(sorted(notes))}")
 
     # 5. report
     write_report(out, args, steps, cand, table, verdicts, char)
