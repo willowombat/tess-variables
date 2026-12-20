@@ -39,7 +39,58 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import tars  # noqa: E402
-SYSTEMATIC = {"common_period", "orbit_alias", "long_period", "repeat_period", "in_TARS", "bright_contaminant"}
+SYSTEMATIC = {"common_period", "orbit_alias", "long_period", "repeat_period", "in_TARS", "bright_contaminant",
+              "in_TESS_lit"}
+
+# TESS-era variability catalogues that VSX / Gaia / ASAS-SN don't cover yet. Each caught stars
+# that the screen's catalogue check passed as "possibly new" (Dec 2026).
+TESS_LIT = [
+    ("J/A+A/703/A240", "Kliapets+2025 TESS pulsators (hybrid / p-mode / g-mode)"),
+    ("J/ApJS/258/16", "Prsa+2022 TESS eclipsing binaries"),
+    ("J/MNRAS/522/29/table3", "Green+2023 TESS ellipsoidal candidates"),
+    ("J/ApJS/268/4", "Fetherolf+2023 TESS variability"),
+]
+TESS_LIT_RADIUS_AS = 21.0
+
+
+def flag_tess_literature(cand, ra, dec, radius_deg):
+    """Bulk-download each TESS literature catalogue for the field and flag candidates within one
+    TESS pixel of a listed star ('in_TESS_lit', dropped like a known variable). Returns
+    (cand, note); if a query fails the note says so and nothing is flagged for that catalogue."""
+    import astropy.units as u
+    from astropy.coordinates import SkyCoord
+    import tess_variable_screen as tvs
+    cand = cand.copy()
+    cand["tess_lit"] = ""
+    if ra is None or "ra" not in cand:
+        return cand, "not checked (no field centre)"
+    c0 = SkyCoord(ra * u.deg, dec * u.deg)
+    sc = SkyCoord(cand["ra"].values * u.deg, cand["dec"].values * u.deg)
+    notes, failed = [], []
+    for cat, label in TESS_LIT:
+        res = tvs.viz_query(cat, c0, (radius_deg + 0.02) * u.deg, columns=("_RAJ2000", "_DEJ2000"),
+                            row_limit=-1, timeout=120)
+        if res is None:
+            failed.append(cat)
+            continue
+        n = 0
+        for t in res:
+            if "_RAJ2000" not in t.colnames or len(t) == 0:
+                continue
+            kc = SkyCoord(t["_RAJ2000"].data.astype(float) * u.deg, t["_DEJ2000"].data.astype(float) * u.deg)
+            idx, sep, _ = sc.match_to_catalog_sky(kc)
+            hit = sep.arcsec <= TESS_LIT_RADIUS_AS
+            for i in hit.nonzero()[0]:
+                if label not in cand.iat[i, cand.columns.get_loc("tess_lit")]:
+                    cand.iat[i, cand.columns.get_loc("tess_lit")] = (cand.iat[i, cand.columns.get_loc("tess_lit")] + "; " + label).strip("; ")
+                    n += 1
+        notes.append(f"{label.split()[0]}: {n}")
+    f0 = cand["flags"].fillna("")
+    cand["flags"] = [(f + ",in_TESS_lit").strip(",") if tl else f for f, tl in zip(f0, cand["tess_lit"])]
+    note = "matches - " + ", ".join(notes)
+    if failed:
+        note += f"; QUERY FAILED for {', '.join(failed)} (not checked)"
+    return cand, note
 CONTAMINANT_DMAG = 4.0         # a neighbour this many mag brighter (within the screen's 3-pixel search) swamps the target
 BLEND_SEP_AS = 21.0            # two passed stars closer than one TESS pixel with the same period = one system
 
@@ -216,6 +267,9 @@ def write_report(out, args, steps, cand=None, table=None, verdicts=None, char=No
         tn = out / "tars_check.txt"
         if tn.exists():
             L.append(f"  TARS (Boyle+ 2026): {tn.read_text().strip()}")
+        tl = out / "tess_lit_check.txt"
+        if tl.exists():
+            L.append(f"  TESS literature catalogues: {tl.read_text().strip()}")
     if char is not None and len(char):
         L += ["", "PASSED - characterized (vsx/vsx_submissions.csv):"]
         for _, r in char.iterrows():
@@ -285,6 +339,10 @@ def main():
     hist = period_history(args.history, out)
     cand = flag_repeats(cand, hist)
     cand = flag_bright_contaminants(cand)
+    if not args.selftest:
+        cand, lit_note = flag_tess_literature(cand, args.ra, args.dec, args.radius)
+        print(f"TESS literature check: {lit_note}")
+        (out / "tess_lit_check.txt").write_text(lit_note + "\n")
     n_bc = int(cand["flags"].fillna("").str.contains("bright_contaminant").sum())
     if n_bc:
         print(f"Bright-contaminant check: {n_bc} star(s) next to a neighbour >= {CONTAMINANT_DMAG:.0f} mag brighter (dropped)")
