@@ -1,7 +1,7 @@
 {
-  "title": "TESS variable-star search: TIC 269402330, a candidate new variable with two simultaneous rotation periods (0.528 d and 0.621 d); independent confirmation of TARS periods for three stars",
+  "title": "TESS variable-star search: first periods and types for six Gaia DR4 variables (three delta Scuti stars, an alpha2 CVn star, and a two-period unresolved pair); independent confirmation of TARS periods for three stars",
   "upload_type": "software",
-  "description": "<p><b>Candidate new variable (V1.2, 19 Dec 2026):</b> TIC 269402330 = Gaia DR3 5517063857417850368 (RA 07 56 20.67, Dec &minus;50 07 32.6, J2000; G = 13.26, T = 12.71; Gaia parallax 1.09 mas). TESS full-frame-image light curves from nine sectors (2019&ndash;2025) show two periods present together: P1 = 0.5278 d (semi-amplitude ~3.3 ppt) and P2 = 0.6208 d (2.6&ndash;5.6 ppt). P1 dominated in 2019&ndash;2021 and P2 in 2023&ndash;2025. Both wander slightly between sectors, as spot modulation does. Gaia DR3 RUWE = 7.0 suggests an unresolved companion, so a likely explanation is two spotted stars in one unresolved system. TESSCut pixel analysis places both signals within ~10\" of the star; the only other Gaia source within 20\" is ~6 mag fainter.</p><p><b>Status of the novelty check:</b> not found in VSX, Gaia DR3 variability or non-single-star tables, ASAS-SN, WISE periodic variables, TESS eclipsing or ellipsoidal binary catalogues, open-cluster variable catalogues, the TESS 2-min variability catalogue, or the TARS adopted-period catalogue (the star was in the TARS selection by its Gaia DR2 parallax but has no adopted period there). A full VizieR all-catalogue search found no variability classification. SciX/ADS returned no papers for the Gaia ID, the TIC ID or the position. <b>Still to be checked:</b> SIMBAD, which was unavailable on 19 Dec 2026. Until those are done this is reported as a candidate. Details are in results/TIC269402330/checks.txt.</p><p><b>Correction carried over from V1.1:</b> V1.0 wrongly described TYC 8143-3220-1 (TIC 238270031) as new. Its period had already been published by the TESS All-Sky Rotation Survey (TARS; Boyle, Bouma &amp; Mann 2026, arXiv:2603.05586). This record independently confirms the TARS periods for TIC 238270031, 238315138 and 269477297.</p><p>Also contains the Python pipeline (TESS period search, systematics rejection, catalogue and TARS cross-matching, TESSCut pixel checks, characterisation including two-period stars, and an overnight survey of stars beyond 500 pc).</p>",
+  "description": "<p><b>V1.4 (20 Dec 2026): first periods and types for six stars that Gaia DR4 flags as variable.</b> Gaia Data Release 4 (2 Dec 2026) flags all six as VARIABLE but assigns none of them a variability class or a period matching the TESS signal. From TESS full-frame-image light curves (2019&ndash;2025):</p><ul><li>TIC 269069179 = CD-49 3160 = TYC 8143-547-1: delta Scuti, P = 0.1695 d</li><li>TIC 269564720 = TYC 8143-2309-1: delta Scuti, P = 0.0595 d</li><li>TIC 269336622 = TYC 8143-2167-1: delta Scuti, P = 0.0843 d (Gaia DR4 lists an unrelated 31.8 d rotation)</li><li>TIC 269182082 = TYC 8143-2928-1: likely alpha2 CVn (SIMBAD: chemically peculiar star), P = 0.8285 d</li><li>TIC 269338729 = TYC 8143-2597-1: type uncertain (alpha2 CVn or binary at 2.079 d), P = 1.0396 d</li><li>TIC 269402330: two simultaneous periods, 0.5278 d and 0.6208 d; Gaia DR4 resolves it into two sources 0.5&quot; apart, supporting two spotted stars in an unresolved pair</li></ul><p>Checked against VSX, Gaia DR3 and DR4 variability, ASAS-SN, TARS, TESS-era pulsator/binary catalogues (Kliapets+2025, Prsa+2022, Green+2023, Fetherolf+2023), a VizieR all-catalogue search, SIMBAD and SciX/ADS. Details: results/candidates_2026-12-20/checks.txt and results/TIC269402330/checks.txt.</p><p><b>Corrections.</b> V1.2 and V1.3 described TIC 269402330 (V1.2) and the five stars above (V1.3) as candidate new variables; Gaia DR4, released 2 Dec 2026, already flags them as variable, so only their periods and types are new. V1.0 wrongly described TYC 8143-3220-1 (TIC 238270031) as new; its period had been published by the TESS All-Sky Rotation Survey (TARS; Boyle, Bouma &amp; Mann 2026, arXiv:2603.05586). This record independently confirms the TARS periods for TIC 238270031, 238315138 and 269477297.</p><p>Also contains the Python pipeline (TESS period search, systematics rejection, catalogue, TARS, TESS-literature and Gaia DR4 cross-matching, TESSCut pixel checks, characterisation including two-period stars, and an overnight survey of stars beyond 500 pc).</p>",
   "creators": [
     {
       "name": "Harris, William Orson, III",
@@ -14,7 +14,10 @@
     "stellar rotation",
     "starspots",
     "photometry",
-    "time-series analysis"
+    "time-series analysis",
+    "delta Scuti stars",
+    "alpha2 CVn stars",
+    "Gaia DR4"
   ],
   "license": "MIT",
   "language": "eng",
@@ -35,5 +38,6 @@
       "scheme": "url",
       "resource_type": "publication-other"
     }
-  ]
+  ],
+  "version": "V1.4"
 }
