@@ -116,10 +116,21 @@ def run_field(ra, dec, out, args, hard_stop):
     log.flush()
     # own process group, so a timeout stops the pipeline and the script it is running
     p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    t0 = time.time()
+    logf = out / "pipeline.log"
     while p.poll() is None:
+        now = time.time()
+        quiet_min = (now - logf.stat().st_mtime) / 60
+        why = None
         if hard_stop and datetime.now() >= hard_stop:
-            print(f"  {hard_stop:%H:%M} reached - stopping this field (it will be retried next night)",
-                  flush=True)
+            why = f"{hard_stop:%H:%M} reached"
+        elif args.stall_min and quiet_min >= args.stall_min:
+            # a download or query hung (e.g. the network dropped): nothing written for a while
+            why = f"stalled - no output for {quiet_min:.0f} min"
+        elif args.field_max_min and (now - t0) / 60 >= args.field_max_min:
+            why = f"still running after {args.field_max_min} min"
+        if why:
+            print(f"  {why} - stopping this field (it will be retried next night)", flush=True)
             os.killpg(p.pid, signal.SIGTERM)
             try:
                 p.wait(60)
@@ -127,7 +138,7 @@ def run_field(ra, dec, out, args, hard_stop):
                 os.killpg(p.pid, signal.SIGKILL)
                 p.wait()
             log.close()
-            return "timeout"
+            return "timeout" if why.endswith("reached") else "stalled"
         time.sleep(20)
     log.close()
     return "ok" if p.returncode == 0 else f"error {p.returncode}"
@@ -195,6 +206,10 @@ def main():
     ap.add_argument("--last-start", default="05:00", help="don't start a new field after this time")
     ap.add_argument("--stop-at", default=None,
                     help="optional hard stop (hh:mm) for a running field; default: let it finish")
+    ap.add_argument("--stall-min", type=float, default=15,
+                    help="stop a field if its log has had no new output for this many minutes (0 = never)")
+    ap.add_argument("--field-max-min", type=float, default=120,
+                    help="stop a field that has run this many minutes in total (0 = never)")
     ap.add_argument("--max-fields", type=int, default=50)
     ap.add_argument("--keep-cache", action="store_true")
     ap.add_argument("--skip-first", action="store_true", default=True,
@@ -242,7 +257,7 @@ def main():
         tics = [str(p["TIC"]) for p in passed]
         print(f"  {status}, {mins:.0f} min: {n_cand} candidates, {n_short} shortlisted, "
               f"{len(passed)} passed {' '.join(tics)}", flush=True)
-        if status != "timeout" and not args.keep_cache:
+        if status not in ("timeout", "stalled") and not args.keep_cache:
             print(f"  cache trimmed: {trim_cache(out, tics):.0f} MB freed", flush=True)
         row = dict(field=name, ra=ra, dec=dec, started=f"{t0:%Y-%m-%d %H:%M}",
                    finished=f"{datetime.now():%Y-%m-%d %H:%M}", status=status, minutes=round(mins, 1),
