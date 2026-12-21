@@ -34,13 +34,14 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import tars  # noqa: E402
 SYSTEMATIC = {"common_period", "orbit_alias", "long_period", "repeat_period", "in_TARS", "bright_contaminant",
-              "in_TESS_lit"}
+              "in_TESS_lit", "in_GaiaDR4"}
 
 # TESS-era variability catalogues that VSX / Gaia / ASAS-SN don't cover yet. Each caught stars
 # that the screen's catalogue check passed as "possibly new" (Dec 2026).
@@ -91,6 +92,80 @@ def flag_tess_literature(cand, ra, dec, radius_deg):
     if failed:
         note += f"; QUERY FAILED for {', '.join(failed)} (not checked)"
     return cand, note
+# Gaia DR4 (released 2 Dec 2026) flags many stars VARIABLE. Not in VizieR/SIMBAD yet, so query
+# the ESA Gaia archive directly. A star Gaia already CLASSIFIED, or gave the same period, is
+# dropped ('in_GaiaDR4'). A star Gaia only flagged VARIABLE (no class, no matching period) is
+# kept: our period/type would be the first published, but it is not a new variable.
+GAIA_TAP = "https://gea.esac.esa.int/tap-server/tap/sync"
+GAIA_MATCH_AS = 3.0
+
+
+def gaia_dr4_variables(ra, dec, radius_deg, gmax=16.0, timeout=180):
+    """All Gaia DR4 sources flagged VARIABLE in the field, with class and any period. None on failure."""
+    import io
+    import requests
+    q = f"""SELECT g.source_id, g.ra, g.dec, g.phot_g_mean_mag, c.classifier_best_class_name AS gclass,
+       r.best_rotation_period AS grot, e.frequency AS geb_freq
+FROM gaiadr4.gaia_source AS g
+LEFT JOIN gaiadr4.vari_classifier_result AS c ON c.source_id = g.source_id
+LEFT JOIN gaiadr4.vari_rotation_modulation AS r ON r.source_id = g.source_id
+LEFT JOIN gaiadr4.vari_eclipsing_binary AS e ON e.source_id = g.source_id
+WHERE g.phot_variable_flag = 'VARIABLE' AND g.phot_g_mean_mag < {gmax}
+  AND 1 = CONTAINS(POINT(g.ra, g.dec), CIRCLE({ra}, {dec}, {radius_deg + 0.02}))"""
+    try:
+        r = requests.post(GAIA_TAP, data=dict(REQUEST="doQuery", LANG="ADQL", FORMAT="csv", QUERY=q),
+                          timeout=timeout)
+        r.raise_for_status()
+        return pd.read_csv(io.StringIO(r.text), dtype={"source_id": str})
+    except Exception as e:  # noqa: BLE001
+        print(f"Gaia DR4 query failed: {e}")
+        return None
+
+
+def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
+    """Adds a 'gaia_dr4' note per candidate; flags 'in_GaiaDR4' if Gaia already classified it or
+    measured the same period. Returns (cand, note). gv: pre-fetched table (for the self-test)."""
+    cand = cand.copy()
+    cand["gaia_dr4"] = ""
+    if ra is None or "ra" not in cand:
+        return cand, "not checked (no field centre)"
+    if gv is None:
+        gv = gaia_dr4_variables(ra, dec, radius_deg)
+    if gv is None:
+        return cand, "QUERY FAILED (not checked)"
+    n_known = n_flag = 0
+    flags = list(cand["flags"].fillna(""))
+    for i, r in enumerate(cand.itertuples()):
+        if not len(gv):
+            break
+        d = 3600 * np.hypot((gv["ra"] - r.ra) * np.cos(np.radians(r.dec)), gv["dec"] - r.dec)
+        j = int(np.argmin(d))
+        if d.iloc[j] > GAIA_MATCH_AS:
+            continue
+        g = gv.iloc[j]
+        periods = [x for x in (g["grot"], 1 / g["geb_freq"] if pd.notna(g["geb_freq"]) and g["geb_freq"] else np.nan)
+                   if pd.notna(x)]
+        same = any(_same_period(r.best_period_d, p) for p in periods)
+        bits = ["VARIABLE"]
+        if pd.notna(g["gclass"]):
+            bits.append(f"class {g['gclass']}")
+        if pd.notna(g["grot"]):
+            bits.append(f"rotation {g['grot']:.4f} d")
+        if pd.notna(g["geb_freq"]) and g["geb_freq"]:
+            bits.append(f"EB {1 / g['geb_freq']:.4f} d")
+        note = "Gaia DR4 " + g["source_id"] + ": " + ", ".join(bits)
+        if pd.notna(g["gclass"]) or same:
+            flags[i] = (flags[i] + ",in_GaiaDR4").strip(",")
+            n_known += 1
+        else:
+            note += " (no class, no matching period: our period/type would be first)"
+            n_flag += 1
+        cand.iat[i, cand.columns.get_loc("gaia_dr4")] = note
+    cand["flags"] = flags
+    return cand, (f"{len(gv)} VARIABLE sources in field; {n_known} candidate(s) already classified or same period "
+                  f"(dropped); {n_flag} flagged VARIABLE only (kept, not new variables)")
+
+
 CONTAMINANT_DMAG = 4.0         # a neighbour this many mag brighter (within the screen's 3-pixel search) swamps the target
 BLEND_SEP_AS = 21.0            # two passed stars closer than one TESS pixel with the same period = one system
 
@@ -270,12 +345,17 @@ def write_report(out, args, steps, cand=None, table=None, verdicts=None, char=No
         tl = out / "tess_lit_check.txt"
         if tl.exists():
             L.append(f"  TESS literature catalogues: {tl.read_text().strip()}")
+        gd = out / "gaia_dr4_check.txt"
+        if gd.exists():
+            L.append(f"  Gaia DR4: {gd.read_text().strip()}")
     if char is not None and len(char):
         L += ["", "PASSED - characterized (vsx/vsx_submissions.csv):"]
         for _, r in char.iterrows():
             L.append(f"  TIC {r['TIC']}: type {r['Suggested type']}, P = {r['Period (d)']} d, "
                      f"{r['Max mag']}-{r['Min mag']} TESS mag, epoch BJD {r['Epoch of max (BJD)']}")
             L.append(f"      quality: {r.get('Quality', 'n/a')}")
+            if str(r.get("Gaia DR4", "") or "") not in ("", "nan"):
+                L.append(f"      {r['Gaia DR4']}")
         L += ["", "Before submitting any of these: VizieR all-catalogue check and a SciX/ADS search",
               "(see README), then look at each vsx/TIC*_vsx.png by eye."]
     elif verdicts is not None:
@@ -343,6 +423,9 @@ def main():
         cand, lit_note = flag_tess_literature(cand, args.ra, args.dec, args.radius)
         print(f"TESS literature check: {lit_note}")
         (out / "tess_lit_check.txt").write_text(lit_note + "\n")
+        cand, g_note = flag_gaia_dr4(cand, args.ra, args.dec, args.radius)
+        print(f"Gaia DR4 check: {g_note}")
+        (out / "gaia_dr4_check.txt").write_text(g_note + "\n")
     n_bc = int(cand["flags"].fillna("").str.contains("bright_contaminant").sum())
     if n_bc:
         print(f"Bright-contaminant check: {n_bc} star(s) next to a neighbour >= {CONTAMINANT_DMAG:.0f} mag brighter (dropped)")
@@ -397,6 +480,10 @@ def main():
         f = out / "vsx" / "vsx_submissions.csv"
         if ok and f.exists():
             char = pd.read_csv(f, dtype={"TIC": str})
+            if "gaia_dr4" in cand:
+                gmap = dict(zip(cand["tic"].astype(str), cand["gaia_dr4"]))
+                char["Gaia DR4"] = [gmap.get(t, "") for t in char["TIC"]]
+                char.to_csv(f, index=False)
             rows = [dict(tic=str(r["TIC"]), ra=float(r["RA deg"]), dec=float(r["Dec deg"]), period=float(r["Period (d)"]))
                     for _, r in char.iterrows()]
             notes = blend_pairs(rows)

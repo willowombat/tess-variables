@@ -264,18 +264,22 @@ def main():
                  f"{row['candidates']} candidates, {row['shortlisted']} shortlisted, {row['passed']} passed")
         for p in passed:
             q = str(p.get("Quality", "OK"))
-            tag = "NEW? " if q == "OK" else "check"
+            g = str(p.get("Gaia DR4", "") or "")
+            tag = ("check" if q != "OK" else "P/T? " if g.startswith("Gaia DR4") else "NEW? ")
             L.append(f"    {tag} TIC {p['TIC']}  type {p['Suggested type']}  P = {p['Period (d)']} d  "
                      f"{p['Max mag']}-{p['Min mag']} TESS mag   -> {row['field']}/vsx/")
             if q != "OK":
                 L.append(f"          {q}")
+            if g.startswith("Gaia DR4"):
+                L.append(f"          {g}")
     n_pass = sum(r["passed"] for r, _ in night)
     d_all = load_done(done_csv)
     n_ok = int((d_all["status"] == "ok").sum())
     L += ["", f"{len(night)} fields, {n_pass} stars passed the pixel check.",
           f"Survey so far: {n_ok} fields done. "
           f"All passed stars: {base / 'all_passed.csv'}",
-          "Each passed star still needs the VizieR + SciX/ADS check and a look at its plot."]
+          "NEW? = not in any catalogue checked; P/T? = Gaia DR4 flags it VARIABLE but gives no class or matching period,",
+          "so our period/type would be the first. Each still needs the VizieR + SciX/ADS check and a look at its plot."]
     summary = base / f"NIGHT_{now:%Y-%m-%d}.txt"
     summary.write_text("\n".join(L) + "\n")
     print("\n" + "\n".join(L))

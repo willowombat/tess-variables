@@ -2,15 +2,15 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25392258.svg)](https://doi.org/10.5281/zenodo.25392258)
 
-> **Candidates (V1.3, 20 Dec 2026):** five more possible new variables from the first overnight survey beyond 500 pc: three δ Scuti stars (TIC 269069179, 269564720, 269336622) and two of uncertain type (TYC 8143-2597-1, TYC 8143-2928-1). Not yet confirmed: the SIMBAD check is incomplete (SIMBAD was down). See `results/candidates_2026-12-20/checks.txt`.
+> **V1.3 (20 Dec 2026): first periods and types for five known variables.** Gaia DR4 (2 Dec 2026) flags these stars as variable but gives no class or period. From TESS: three δ Scuti stars (TIC 269069179, 269564720, 269336622), one likely α² CVn star (TYC 8143-2928-1) and one of uncertain type (TYC 8143-2597-1). See `results/candidates_2026-12-20/checks.txt`.
 >
-> **Candidate (V1.2): TIC 269402330**, possibly a new variable with two simultaneous rotation periods (0.5278 d and 0.6208 d). a SIMBAD check is still to be done (SIMBAD was down); see `results/TIC269402330/checks.txt`.
+> **Correction (V1.3) to V1.2:** TIC 269402330 is not a new variable either; Gaia DR4 flags it as variable (no class or period) and resolves it into two stars 0.5" apart. Its two TESS periods remain unpublished.
 >
 > **Correction (V1.1):** the V1.0 claim that TYC 8143-3220-1 is a new variable was wrong. Its period was already published by the TESS All-Sky Rotation Survey (TARS; Boyle, Bouma & Mann 2026, arXiv:2603.05586). See *Status* below.
 
 **Cite as:** Harris, W. O., III (2026). *TESS variable-star search* (V1.3). Zenodo. https://doi.org/10.5281/zenodo.25392258 (all versions; V1.1: 10.5281/zenodo.25429105) (ORCID [0009-0009-2484-0112](https://orcid.org/0009-0009-2484-0112))
 
-**Write-up:** [Hunting for new variable stars in NASA TESS data: one false start, three confirmations, one candidate](https://willowombat.github.io/blog/astronomy/2026/12/19/tess-variable-stars-candidate/) (blog post, 19 Dec 2026)
+**Write-up:** [Hunting for new variable stars in NASA TESS data: one false start, three confirmations, one candidate](https://willowombat.github.io/blog/astronomy/2026/12/19/tess-variable-stars-candidate/) (blog post, 19 Dec 2026); follow-up: [First overnight survey of TESS data](https://willowombat.github.io/blog/astronomy/2026/12/20/tess-first-night-survey/) (20 Dec 2026)
 
 A personal project, started in December 2026 by W. O. Harris III, that searches public NASA TESS
 full-frame-image light curves (QLP and TESS-SPOC HLSPs from MAST) for variable stars that aren't
@@ -22,7 +22,7 @@ yet catalogued.
 |---|---|
 | `tess_variable_screen.py` (v2.4) | Downloads light curves for a sky field, detrends them, and runs Lomb-Scargle and BLS period searches. It flags systematics (13.7 d orbit alias, periods shared across many stars, long periods, broken light curves) and cross-matches VSX, Gaia DR3 variability and ASAS-SN (falling back to VizieR mirrors when CDS is down). Writes ranked candidates. |
 | `pixel_check.py` (v3) | Uses TESSCut cutouts to map where in the pixels the variability is. It reports ON TARGET only if the amplitude map peaks on the star, which rules out a neighbour blending in. |
-| `pipeline.py` | **Runs everything for one field in a single command:** screen, then shortlist (drops systematics-flagged stars and those whose period isn't seen in 2+ sectors, then keeps the top 10), then pixel-check the shortlist, then characterize the stars that pass. Writes `REPORT.txt` summarizing what was kept and rejected and why. |
+| `pipeline.py` | **Runs everything for one field in a single command:** screen, then shortlist (drops systematics-flagged stars, stars already in TARS, TESS-era literature catalogues or classified in Gaia DR4 and those whose period isn't seen in 2+ sectors, then keeps the top 10), then pixel-check the shortlist, then characterize the stars that pass. Writes `REPORT.txt` summarizing what was kept and rejected and why. |
 | `night_run.py` | **Unattended overnight survey.** Runs pipeline.py on field after field, nearest to the start field first. Resumes each night where it stopped, starts no new field after 5:00 but lets the running one finish, trims downloaded data, and writes `survey/NIGHT_<date>.txt` plus a running `survey/all_passed.csv`. Started at 10 pm by the systemd timer in `systemd/` (see `systemd/INSTALL.md`). |
 | `tars.py` | Local lookup in the TARS rotation catalogue. Run `tars.py --download` once (136 MB); pipeline.py then drops candidates that TARS already lists at the same period. |
 | `two_period.py` | Finds and measures a second, simultaneous period (e.g. two spotted stars in one unresolved system). Used by characterize.py, which flags such stars `TWO PERIODS`. |
@@ -59,7 +59,7 @@ The scripts download them again when needed.
 | 238270031 | TYC 8143-3220-1, Gaia DR3 5514464573266445824 | 1.5388 d | 1.5376 d | **already published** (independent confirmation) |
 | 238315138 | TYC 8143-457-1, Gaia DR3 5514447294621017344 | 1.3738 d | 1.3558 d | **already published** |
 | 269477297 | Gaia DR3 5517061624033271680, Alessi 34 member | 0.3715 d | 0.3716 d | **already published** |
-| **269402330** | Gaia DR3 5517063857417850368 (RUWE 7.0, ~900 pc) | **0.5278 d + 0.6208 d, both present together** | not listed (inside the TARS selection, but no adopted period) | **candidate new**: likely two spotted stars in one unresolved system; SIMBAD check pending |
+| **269402330** | Gaia DR3 5517063857417850368 (RUWE 7.0, ~900 pc) | **0.5278 d + 0.6208 d, both present together** | not listed (inside the TARS selection, but no adopted period) | **known variable (Gaia DR4), periods unpublished**; Gaia DR4 resolves it into two stars 0.5" apart, as expected for two spotted stars |
 
 Lesson: TARS (about 1 million stars with T < 16 within 500 pc) is not in VizieR or SIMBAD yet, so it has to be checked
 directly. `tars.py` does this locally, and the survey now targets stars beyond 500 pc.
@@ -68,22 +68,23 @@ directly. `tars.py` does this locally, and the survey now targets stars beyond 5
 
 18 stars passed the pixel check. Four turned out to be already published in Kliapets+ 2025
 (a TESS pulsator catalogue the pipeline didn't check yet; it does now), one was light from a
-4.6 mag neighbour, and three were too weak. Five candidates remain:
+4.6 mag neighbour, and three were too weak. Five remain that nobody has published a period for. **All five are flagged variable in Gaia DR4** (released 2 Dec 2026, checked directly in the ESA archive because it isn't in VizieR or SIMBAD yet), but without a class or period, so these are first periods and types, not new variables:
 
-| TIC | Other ID | Suggested type | Period (d) | Amplitude (TESS mag) | Status |
+| TIC | Other ID | Suggested type | Period (d) | Amplitude (TESS mag) | Gaia DR4 |
 |---|---|---|---|---|---|
-| 269069179 | - | δ Scuti | 0.1695 | 0.005 | candidate; SIMBAD pending |
-| 269338729 | TYC 8143-2597-1 | α² CVn or binary (uncertain) | 1.0396 | 0.009 | candidate |
-| 269564720 | - | δ Scuti | 0.0595 | 0.006 | candidate; SIMBAD pending |
-| 269336622 | - | δ Scuti | 0.0843 | 0.004 | candidate; SIMBAD pending |
-| 269182082 | TYC 8143-2928-1 | uncertain (rotation or Ae/Be; SIMBAD: emission-line star) | 0.8285 | 0.004 | candidate |
+| 269069179 | CD-49 3160 | δ Scuti | 0.1695 | 0.005 | VARIABLE, no class/period |
+| 269338729 | TYC 8143-2597-1 | α² CVn or binary (uncertain) | 1.0396 | 0.009 | VARIABLE, no class/period |
+| 269564720 | TYC 8143-2309-1 | δ Scuti | 0.0595 | 0.006 | VARIABLE, no class/period |
+| 269336622 | TYC 8143-2167-1 | δ Scuti | 0.0843 | 0.004 | VARIABLE, no class; rotation 31.8 d (unrelated) |
+| 269182082 | TYC 8143-2928-1 | α² CVn (SIMBAD: chemically peculiar star) | 0.8285 | 0.004 | VARIABLE, no class/period |
 
 Details, all checks done, and the dropped stars: `results/candidates_2026-12-20/`.
 
 Pipeline changes after this run: reject stars next to a much brighter neighbour; count
 OFF-target pixel sectors at any period; merge same-period blend pairs; δ Scuti type; drop
 stars already in TESS-era catalogues (Kliapets+ 2025, Prsa+ 2022, Green+ 2023, Fetherolf+ 2023);
-VSX remarks now say when SIMBAD couldn't be checked.
+VSX remarks now say when SIMBAD couldn't be checked; candidates are checked against Gaia DR4 in the ESA archive
+(classified or same-period stars dropped, VARIABLE-only stars kept and labelled "P/T?" in the night summary).
 
 ### Status / to do
 
@@ -96,8 +97,9 @@ VSX remarks now say when SIMBAD couldn't be checked.
 - [x] Found prior publication in TARS (Dec 19, 2026); record corrected in V1.1 (DOI 10.5281/zenodo.25429105)
 - [x] TIC 269402330: two-period candidate archived in V1.2 (Dec 19, 2026)
 - [x] TIC 269402330: full VizieR all-catalogue check, clean (Dec 19, 2026)
-- [ ] TIC 269402330: SIMBAD check (down Dec 19, 2026)
-- [x] Five candidates from the 19-20 Dec survey archived in V1.3 (Dec 20, 2026)
-- [ ] SIMBAD check for the V1.3 candidates
-- [ ] Submit TIC 269402330 to VSX when VSX 2.0 opens (mid-2027)
+- [x] TIC 269402330: SIMBAD check, no entry (Dec 20, 2026)
+- [x] Five stars from the 19-20 Dec survey archived in V1.3 (Dec 20, 2026)
+- [x] Gaia DR4 check (Dec 20, 2026): all six flagged variable, none classified or with a period; now in the pipeline
+- [x] SIMBAD check for the V1.3 stars: none listed as variable (Dec 20, 2026)
+- [ ] Submit periods/types for all six to VSX when VSX 2.0 opens (mid-2027)
 - [ ] Survey beyond 500 pc (outside TARS) for more new variables (VSX registration closed Dec 14, 2026; waiting for VSX 2.0, planned mid-2027)

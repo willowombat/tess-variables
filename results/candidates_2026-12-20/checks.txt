@@ -1,9 +1,10 @@
-Candidate new variables from the overnight survey of 19-20 December 2026 (V1.3)
+First periods and types for five Gaia DR4 variables, from the overnight survey of 19-20 December 2026 (V1.3)
 W. O. Harris III, ORCID 0009-0009-2484-0112
 
-STATUS: CANDIDATES. None of these is claimed as a confirmed new discovery. The SIMBAD
-check is incomplete for three of the five (SIMBAD at CDS was down 19-20 Dec 2026), and
-no spectroscopy has been done.
+STATUS: NOT NEW VARIABLES. Gaia Data Release 4 (2 Dec 2026) flags all five as VARIABLE.
+Gaia DR4 gives none of them a variability class, and none a period matching the TESS signal.
+What is reported here is therefore their first period and type, from TESS 2019-2025.
+No spectroscopy has been done; types are suggested from period, light-curve shape and Teff.
 
 Survey: 14 fields around RA 118-120, Dec -49 to -51 (TESS sectors 7-9, 34-36, 61-62, 88-89),
 stars with Tmag <= 13 and Gaia DR2 parallax < 2 mas (beyond ~500 pc, i.e. outside the TARS
@@ -11,11 +12,11 @@ rotation catalogue). 18 stars passed the pixel check; after the checks below, th
 
 | TIC | Other ID | Gaia DR3 | Type (suggested) | Period (d) | Ampl. (TESS mag) | Tmag | Teff (TIC) |
 |---|---|---|---|---|---|---|---|
-| 269069179 | - | 5517031284381868416 | DSCT | 0.1695 | 0.005 | 9.8 | 6948 |
+| 269069179 | CD-49 3160 = TYC 8143-547-1 | 5517031284381868416 | DSCT | 0.1695 | 0.005 | 9.8 | 6948 |
 | 269338729 | TYC 8143-2597-1 | 5517150783251948672 | ACV: or EW: (uncertain) | 1.0396 | 0.009 | 12.0 | 9991 |
-| 269564720 | - | 5514053218478328832 | DSCT | 0.0595 | 0.006 | 11.3 | 7725 |
-| 269336622 | - | 5514043602053097600 | DSCT | 0.0843 | 0.004 | 11.6 | 6925 |
-| 269182082 | TYC 8143-2928-1 | 5517334818313257600 | uncertain (ROT or Ae/Be) | 0.8285 | 0.004 | 10.5 | 8012 |
+| 269564720 | TYC 8143-2309-1 | 5514053218478328832 | DSCT | 0.0595 | 0.006 | 11.3 | 7725 |
+| 269336622 | TYC 8143-2167-1 | 5514043602053097600 | DSCT | 0.0843 | 0.004 | 11.6 | 6925 |
+| 269182082 | TYC 8143-2928-1 | 5517334818313257600 | ACV | 0.8285 | 0.004 | 10.5 | 8012 |
 
 Full details (coordinates, epochs, sectors, reasoning): candidates.csv
 Plots: plots/ (screening), vsx/ (per-sector periods and phase folds), pixel_checks/ (sector 88).
@@ -27,6 +28,7 @@ CHECKS DONE (20 Dec 2026), all five
   OFF-target sector; no much brighter star nearby.
 - Period seen in 2+ sectors; not one of the survey's recurring systematic periods.
 - Not in VSX, Gaia DR3 variability (vari_classifier_result), ASAS-SN variables.
+  (But see GAIA DR4 below: all five are flagged variable there.)
 - Not in TARS (Boyle, Bouma & Mann 2026), and outside its 500 pc selection.
 - Not in the TESS-era catalogues Kliapets+ 2025 (J/A+A/703/A240), Prsa+ 2022 TESS EBs
   (J/ApJS/258/16), Green+ 2023 ellipsoidal candidates (J/MNRAS/522/29/table3),
@@ -35,15 +37,25 @@ CHECKS DONE (20 Dec 2026), all five
   are surveys and stellar-parameter catalogues only (TIC, Gaia, GALAH, eROSITA X-ray for
   269182082 and 269564720, etc.). TIC 269069179 has IsSystematic=1 in the TEQUILA
   catalogue; that is not a variability classification, but is noted here for caution.
-- SciX/ADS full text: 0 papers for any TIC number, Tycho name, or Gaia DR2/DR3 source ID
-  (search verified with a positive control).
+- SciX/ADS full text: 0 papers for any TIC number, Tycho name, Gaia DR2/DR3 source ID, or
+  the CD/CPD/CF names from SIMBAD (search verified with a positive control; the "CF 3540"
+  query matched only unrelated non-astronomy papers).
+- SIMBAD (Harvard mirror, 20 Dec 2026), 20" cone: no variability type for any of the five.
+  269069179 = CD-49 3160 (F0, 5 survey references); 269564720 (0 refs); 269336622 (cluster
+  member, 1 ref); 269338729 (0 refs); 269182082 = chemically peculiar + emission-line star
+  (GALAH DR3, Ward+2018), which suggests an alpha2 CVn variable.
+
+GAIA DR4 (ESA archive, 20 Dec 2026; DR4 is not yet in VizieR or SIMBAD)
+- All five: phot_variable_flag = VARIABLE; present in vari_classifier_result but with no
+  best class assigned (classifier probabilities in candidates.csv, column "Gaia DR4").
+- 269336622: in vari_rotation_modulation, 31.83 d; unrelated to its 0.0843 d pulsation.
+- None in the eclipsing-binary, RR Lyrae, Cepheid, LPV, YSO, short-timescale or other
+  DR4 variability tables.
+=> Variability is already catalogued (Gaia DR4); periods and types are not.
 
 NOT YET DONE
-- SIMBAD for 269069179, 269564720, 269336622 (down). For 269338729 (type *) and 269182082
-  (type Pe*, emission-line star) SIMBAD answered during the night run and gave no
-  variability type.
-- SciX positional search (needs SIMBAD).
-- Confirming the type of 269338729 (alpha2 CVn vs binary at 2.079 d) and 269182082.
+- Confirming the type of 269338729 (alpha2 CVn vs binary at 2.079 d).
+- Submission to VSX (closed until VSX 2.0, mid-2027).
 
 DROPPED FROM LAST NIGHT'S LIST, and why
 - TIC 238400613 and 238400610 (8" apart, same 1.0982 d signal; a blend of one star): already

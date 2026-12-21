@@ -30,5 +30,10 @@ Novelty checks DONE, nothing found:
 Note on TARS: Gaia DR2 parallax is 2.30 +/- 0.38 mas, so the star was inside the TARS selection (DR2 parallax > 2 mas) but has
   no adopted period in their published catalogue, probably because its two periods failed their single-period quality cuts.
   (Gaia DR3 parallax is 1.09 mas; the DR2 and DR3 values differ, consistent with the high RUWE / unresolved companion.)
-Novelty checks STILL TO DO:
-  SIMBAD (CDS and its Harvard mirror both down on 2026-12-19).
+SIMBAD (Harvard mirror, 2026-12-20): no object within 20" of the position.
+GAIA DR4 (ESA archive, 2026-12-20): NOT A NEW VARIABLE. DR4 resolves the DR3 source into two:
+  5517063857418558976 (G = 13.29, 0.15" from the DR3 position) and 5517063857418558848 (G = 14.89, 0.51").
+  The brighter is flagged VARIABLE: no class assigned (other 0.99), in vari_short_timescale
+  (frequency 13.1 c/d, amplitude 0.36 mag; not the TESS periods). No rotation or EB period.
+  The two TESS periods (0.5278 d, 0.6208 d) remain unpublished. The resolved pair supports the
+  two-star interpretation.
