@@ -108,6 +108,8 @@ def run_field(ra, dec, out, args, hard_stop):
            "--out", str(out), "--history", str(out.parent), "--history", str(HERE / "results")]
     if args.max_parallax:
         cmd += ["--max-parallax", str(args.max_parallax)]
+    if not args.include_gaia_variables:
+        cmd += ["--skip-gaia-variables"]
     out.mkdir(parents=True, exist_ok=True)
     log = open(out / "pipeline.log", "w")
     log.write(" ".join(cmd) + "\n\n")
@@ -186,6 +188,8 @@ def main():
     ap.add_argument("--max-parallax", type=float, default=2.0,
                     help="only stars beyond 1/parallax (default 2 mas = 500 pc, outside the TARS catalogue); "
                          "0 = all distances")
+    ap.add_argument("--include-gaia-variables", action="store_true",
+                    help="also search stars Gaia DR4 already flags VARIABLE (default: skip them, discovery mode)")
     ap.add_argument("--shortlist", type=int, default=10)
     ap.add_argument("--discoverer", default="W. O. Harris III")
     ap.add_argument("--last-start", default="05:00", help="don't start a new field after this time")

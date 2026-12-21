@@ -297,6 +297,39 @@ def find_stars(ra, dec, radius_deg, tmag_max, max_parallax=None):
     return df
 
 
+
+def drop_gaia_dr4_variables(stars, ra, dec, radius_deg, match_as=3.0):
+    """Remove stars that Gaia DR4 (2 Dec 2026) already flags VARIABLE, so the search time goes on
+    stars that could be new. Queries the ESA Gaia archive (DR4 is not in VizieR yet). If the
+    query fails, warns and keeps every star."""
+    import io
+    import requests
+    q = f"""SELECT g.ra, g.dec FROM gaiadr4.gaia_source AS g
+WHERE g.phot_variable_flag = 'VARIABLE' AND g.phot_g_mean_mag < 16
+  AND 1 = CONTAINS(POINT(g.ra, g.dec), CIRCLE({ra}, {dec}, {radius_deg + 0.02}))"""
+    print("Querying Gaia DR4 for stars already flagged VARIABLE ...", flush=True)
+    try:
+        with Heartbeat("waiting for the Gaia archive"):
+            r = requests.post("https://gea.esac.esa.int/tap-server/tap/sync",
+                              data=dict(REQUEST="doQuery", LANG="ADQL", FORMAT="csv", QUERY=q), timeout=180)
+        r.raise_for_status()
+        gv = pd.read_csv(io.StringIO(r.text))
+    except Exception as e:  # noqa: BLE001
+        print(f"  WARNING: Gaia DR4 query failed ({e}); keeping all stars", flush=True)
+        return stars
+    if not len(gv):
+        print("  no Gaia DR4 variables in this field", flush=True)
+        return stars
+    gr, gd = gv["ra"].values, gv["dec"].values
+    cosd = np.cos(np.radians(dec))
+    known = [bool(np.min(3600 * np.hypot((gr - a) * cosd, gd - b)) <= match_as)
+             for a, b in zip(stars["ra"].values, stars["dec"].values)]
+    out = stars[~np.array(known, dtype=bool)].copy()
+    print(f"  {sum(known)} of {len(stars)} stars already flagged VARIABLE in Gaia DR4 skipped; "
+          f"{len(out)} left to search", flush=True)
+    return out
+
+
 def find_lightcurves(ra, dec, radius_deg, sector=None):
     from astroquery.mast import Observations
     import astropy.units as u
@@ -825,6 +858,8 @@ def main():
     ap.add_argument("--max-stars", type=int, default=2000)
     ap.add_argument("--max-parallax", type=float, default=None,
                     help="skip stars with parallax above this (mas); 2.0 skips the TARS volume (< 500 pc)")
+    ap.add_argument("--skip-gaia-variables", action="store_true",
+                    help="drop stars Gaia DR4 already flags VARIABLE before downloading (discovery mode)")
     ap.add_argument("--top", type=int, default=50, help="unknown candidates to vet and plot")
     ap.add_argument("--min-score", type=float, default=10.0,
                     help="ignore signals weaker than this (noise-only stars score ~5)")
@@ -860,6 +895,8 @@ def main():
         ap.error("--ra and --dec are required (or use --selftest)")
 
     stars = find_stars(args.ra, args.dec, args.radius, args.tmag_max, args.max_parallax)
+    if args.skip_gaia_variables:
+        stars = drop_gaia_dr4_variables(stars, args.ra, args.dec, args.radius)
     obs = find_lightcurves(args.ra, args.dec, args.radius, args.sector)
     if obs.empty:
         sys.exit("No QLP / TESS-SPOC light curves found here. Try another field or sector.")

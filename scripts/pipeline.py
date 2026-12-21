@@ -376,6 +376,8 @@ def main():
     ap.add_argument("--max-stars", type=int, default=500)
     ap.add_argument("--max-parallax", type=float, default=None,
                     help="skip stars nearer than 1/parallax; 2.0 = beyond 500 pc, outside TARS")
+    ap.add_argument("--skip-gaia-variables", action="store_true",
+                    help="discovery mode: don't search stars Gaia DR4 already flags VARIABLE")
     ap.add_argument("--out", default="results")
     ap.add_argument("--shortlist", type=int, default=10, help="how many candidates to pixel-check")
     ap.add_argument("--min-agree", type=int, default=2, help="sectors that must agree on the period")
@@ -403,7 +405,8 @@ def main():
         ok, mins, _ = run("screen", "tess_variable_screen.py",
                           ["--ra", args.ra, "--dec", args.dec, "--radius", args.radius,
                            "--tmag-max", args.tmag_max, "--max-stars", args.max_stars, "--out", out]
-                          + (["--max-parallax", args.max_parallax] if args.max_parallax else []))
+                          + (["--max-parallax", args.max_parallax] if args.max_parallax else [])
+                          + (["--skip-gaia-variables"] if args.skip_gaia_variables else []))
         steps.append(("screen", ok, mins))
         if not ok:
             write_report(out, args, steps)
