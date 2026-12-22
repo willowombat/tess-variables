@@ -98,19 +98,22 @@ def flag_tess_literature(cand, ra, dec, radius_deg):
 # kept: our period/type would be the first published, but it is not a new variable.
 GAIA_TAP = "https://gea.esac.esa.int/tap-server/tap/sync"
 GAIA_MATCH_AS = 3.0
+GAIA_NEIGHBOUR_AS = 21.0
 
 
-def gaia_dr4_variables(ra, dec, radius_deg, gmax=16.0, timeout=180):
-    """All Gaia DR4 sources flagged VARIABLE in the field, with class and any period. None on failure."""
+def gaia_dr4_variables(ra, dec, radius_deg, gmax=17.0, timeout=180):
+    """All Gaia DR4 sources flagged VARIABLE or POSSIBLE in the field, with class and any period.
+    None on failure."""
     import io
     import requests
-    q = f"""SELECT g.source_id, g.ra, g.dec, g.phot_g_mean_mag, c.classifier_best_class_name AS gclass,
+    q = f"""SELECT g.source_id, g.ra, g.dec, g.phot_g_mean_mag, g.phot_variable_flag AS gflag,
+       c.classifier_best_class_name AS gclass,
        r.best_rotation_period AS grot, e.frequency AS geb_freq
 FROM gaiadr4.gaia_source AS g
 LEFT JOIN gaiadr4.vari_classifier_result AS c ON c.source_id = g.source_id
 LEFT JOIN gaiadr4.vari_rotation_modulation AS r ON r.source_id = g.source_id
 LEFT JOIN gaiadr4.vari_eclipsing_binary AS e ON e.source_id = g.source_id
-WHERE g.phot_variable_flag = 'VARIABLE' AND g.phot_g_mean_mag < {gmax}
+WHERE g.phot_variable_flag IN ('VARIABLE', 'POSSIBLE') AND g.phot_g_mean_mag < {gmax}
   AND 1 = CONTAINS(POINT(g.ra, g.dec), CIRCLE({ra}, {dec}, {radius_deg + 0.02}))"""
     try:
         r = requests.post(GAIA_TAP, data=dict(REQUEST="doQuery", LANG="ADQL", FORMAT="csv", QUERY=q),
@@ -133,16 +136,31 @@ def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
         gv = gaia_dr4_variables(ra, dec, radius_deg)
     if gv is None:
         return cand, "QUERY FAILED (not checked)"
-    n_known = n_flag = 0
+    n_known = n_flag = n_poss = n_nb = 0
     flags = list(cand["flags"].fillna(""))
+    if "gflag" not in gv:
+        gv = gv.assign(gflag="VARIABLE")
     for i, r in enumerate(cand.itertuples()):
         if not len(gv):
             break
         d = 3600 * np.hypot((gv["ra"] - r.ra) * np.cos(np.radians(r.dec)), gv["dec"] - r.dec)
         j = int(np.argmin(d))
         if d.iloc[j] > GAIA_MATCH_AS:
+            # not variable in Gaia itself: is there a Gaia variable within one TESS pixel (21")?
+            nb = gv[(d > GAIA_MATCH_AS) & (d <= GAIA_NEIGHBOUR_AS) & (gv["gflag"] == "VARIABLE")]
+            if len(nb):
+                k = d[nb.index].idxmin()
+                cand.iat[i, cand.columns.get_loc("gaia_dr4")] = (
+                    f"NEIGHBOUR: Gaia DR4 VARIABLE star {d[k]:.0f}\" away (G {gv.loc[k, 'phot_g_mean_mag']:.1f}),"
+                    " inside the same TESS pixel - it may be the real source")
+                n_nb += 1
             continue
         g = gv.iloc[j]
+        if g["gflag"] == "POSSIBLE":
+            cand.iat[i, cand.columns.get_loc("gaia_dr4")] = (
+                f"Gaia DR4 {g['source_id']}: POSSIBLE variable only (not confirmed or classified by Gaia)")
+            n_poss += 1
+            continue
         periods = [x for x in (g["grot"], 1 / g["geb_freq"] if pd.notna(g["geb_freq"]) and g["geb_freq"] else np.nan)
                    if pd.notna(x)]
         same = any(_same_period(r.best_period_d, p) for p in periods)
@@ -162,8 +180,9 @@ def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
             n_flag += 1
         cand.iat[i, cand.columns.get_loc("gaia_dr4")] = note
     cand["flags"] = flags
-    return cand, (f"{len(gv)} VARIABLE sources in field; {n_known} candidate(s) already classified or same period "
-                  f"(dropped); {n_flag} flagged VARIABLE only (kept, not new variables)")
+    return cand, (f"{(gv['gflag'] == 'VARIABLE').sum()} VARIABLE + {(gv['gflag'] == 'POSSIBLE').sum()} POSSIBLE "
+                  f"sources in field; {n_known} candidate(s) already classified or same period (dropped); "
+                  f"{n_flag} VARIABLE only, {n_poss} POSSIBLE only, {n_nb} with a Gaia variable neighbour (kept)")
 
 
 CONTAMINANT_DMAG = 4.0         # a neighbour this many mag brighter (within the screen's 3-pixel search) swamps the target
@@ -309,7 +328,7 @@ def pixel_verdicts(summary_csv, tics, periods=None):
         elif len(r):
             v = "FAIL (period not confirmed)"
         else:
-            v = "NO DATA"
+            v = "NOT CHECKED"
         detail = "; ".join(f"s{int(x.sector)}: {x.verdict.split(':')[0]} (P {x.period_d:.4f} d"
                            + ("" if p0 is None or _same_period(x.period_d, p0) else ", wrong period")
                            + ")" for x in r.itertuples())
@@ -469,6 +488,12 @@ def main():
                                   dict(zip(picked["tic"], picked["best_period_d"])))
     passed = [t for t, (v, _) in verdicts.items() if v == "PASS"]
     print(f"\nPassed pixel check: {', '.join(passed) or 'none'}")
+    retry = [t for t, (v, _) in verdicts.items() if v == "NOT CHECKED"]
+    if retry:
+        # no usable TESSCut cutouts (usually a failed download): not a rejection, try again later
+        pr = picked[picked["tic"].isin(retry)][["tic", "best_period_d"]]
+        pr.to_csv(out / "pixel_retry.csv", index=False)
+        print(f"Pixel check NOT CHECKED (retry later): {', '.join(retry)}")
 
     # 4. characterize
     char = None
