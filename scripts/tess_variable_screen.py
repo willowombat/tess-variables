@@ -721,6 +721,8 @@ def run(lcs, stars, args, out):
     df.drop(columns=["ID"], errors="ignore").to_csv(out / "all_stars.csv", index=False)
 
     per_star = combine_sectors(df)
+    if getattr(args, "stack_min", 0):
+        per_star = add_stacked(per_star, cache, args.min_score, args.stack_min)
     per_star["priority"] = per_star.apply(priority_score, axis=1)
 
     # ---- 1. check the WHOLE field against the catalogues in one go
@@ -787,7 +789,7 @@ def run(lcs, stars, args, out):
 
     for col in ("status", "vsx", "gaia_vari", "asassn", "brightest_neighbor", "flags"):
         top[col] = [e.get(col, "") for e in extra]
-    cols = ["tic", "status", "flags", "priority", "Tmag", "ra", "dec", "kind_hint", "best_period_d",
+    cols = ["tic", "status", "flags", "priority", "Tmag", "ra", "dec", "kind_hint", "best_period_d", "stack_z",
             "ls_period_d", "ls_amp_ppt", "ls_power", "ls_snr", "bls_period_d", "bls_depth_ppt",
             "bls_duration_h", "bls_snr", "score", "noise_ppt", "sector", "author", "n_sectors",
             "sectors", "sectors_agree", "vsx", "gaia_vari", "asassn", "brightest_neighbor",
@@ -816,6 +818,73 @@ def run(lcs, stars, args, out):
     print("\n".join(summary))
     print(f"\nResults in: {out.resolve()}")
     return top
+
+
+
+# --------------------------------------------------------------------------------------
+# Faint-signal lane: stack the periodograms of all sectors
+# --------------------------------------------------------------------------------------
+STACK_FREQ = np.arange(1 / 15.0, 25.0, 1 / (27.0 * 5))     # 0.04-15 d, ~5 samples per sector peak
+
+
+def stacked_periodogram(lcs_tf):
+    """Average the normalised Lomb-Scargle power of several sectors on one frequency grid.
+    A signal present in every sector adds up; noise peaks, different in each sector, average out.
+    Returns (best period, z-score of the peak, number of sectors where the peak shows on its own)."""
+    from astropy.timeseries import LombScargle
+    pw = []
+    for t, f in lcs_tf:
+        p = LombScargle(t, f).power(STACK_FREQ, method="fast")
+        pw.append(p / np.median(p))                     # each sector in units of its own noise level
+    pw = np.array(pw)
+    m = pw.mean(axis=0)
+    # ignore the lowest frequencies, where slow trends and the TESS orbit live
+    ok = STACK_FREQ > 1 / 10.0
+    k = int(np.argmax(np.where(ok, m, 0)))
+    med = np.median(m[ok])
+    mad = 1.4826 * np.median(np.abs(m[ok] - med)) or 1e-9
+    z = (m[k] - med) / mad
+    n_show = int((pw[:, k] > 5).sum())                  # >5x the sector's median power at that frequency
+    return 1 / STACK_FREQ[k], float(z), n_show
+
+
+def add_stacked(per_star, cache, min_score, stack_min, min_sectors=3):
+    """For stars too faint to pass --min-score in any single sector, search the stacked
+    periodogram. Detections get kind_hint 'faint (stacked)', flag 'stacked', and their score
+    replaced by the stack z-score, so they can enter the candidate pool."""
+    per_star = per_star.copy()
+    per_star["stack_z"] = np.nan
+    by_tic = {}
+    for (tic, sec, auth), (lc, _) in cache.items():
+        by_tic.setdefault(tic, {})[sec] = lc           # one light curve per sector
+    todo = per_star[(per_star["score"] < min_score) & (per_star["n_sectors"] >= min_sectors)].index
+    n_found = 0
+    with Heartbeat(f"stacking sectors for {len(todo)} faint stars") as hb:
+        for n_done, i in enumerate(todo, 1):
+            hb.label = f"stacking sectors {n_done}/{len(todo)}"
+            secs = by_tic.get(per_star.at[i, "tic"], {})
+            if len(secs) < min_sectors:
+                continue
+            p, z, n_show = stacked_periodogram(list(secs.values()))
+            per_star.at[i, "stack_z"] = z
+            if z >= stack_min and n_show >= max(2, math.ceil(len(secs) / 2)):   # shows in half the sectors
+                per_star.at[i, "best_period_d"] = p
+                per_star.at[i, "ls_period_d"] = p
+                per_star.at[i, "score"] = z
+                per_star.at[i, "sectors_agree"] = n_show - 1      # sectors beyond the first that show it
+                per_star.at[i, "kind_hint"] = "faint (stacked)"
+                per_star.at[i, "flags"] = ",".join(x for x in [str(per_star.at[i, "flags"] or ""), "stacked"] if x)
+                n_found += 1
+    # a period that many stacked stars share is a systematic, not a star
+    st = per_star["kind_hint"] == "faint (stacked)"
+    if st.sum() >= 3:
+        lp = np.log(per_star.loc[st, "best_period_d"].astype(float))
+        for i in per_star[st].index:
+            if (np.abs(lp - np.log(per_star.at[i, "best_period_d"])) < 0.005).sum() >= 3:
+                per_star.at[i, "flags"] += ",common_period"
+    print(f"  stacked search: {len(todo)} faint stars with {min_sectors}+ sectors, "
+          f"{n_found} with a signal (z >= {stack_min})", flush=True)
+    return per_star
 
 
 def synthetic_field(n=60, seed=1, sectors=(98, 99)):
@@ -861,6 +930,10 @@ def main():
     ap.add_argument("--skip-gaia-variables", action="store_true",
                     help="drop stars Gaia DR4 already flags VARIABLE before downloading (discovery mode)")
     ap.add_argument("--top", type=int, default=50, help="unknown candidates to vet and plot")
+    ap.add_argument("--stack-min", type=float, default=0,
+                    help="faint-signal lane: also search stars below --min-score by stacking all their "
+                         "sectors' periodograms; keep those with a stacked z-score >= this (0 = off; 25 recommended: "
+                         "simulated noise with per-sector systematics reaches ~18)")
     ap.add_argument("--min-score", type=float, default=10.0,
                     help="ignore signals weaker than this (noise-only stars score ~5)")
     ap.add_argument("--out", default="results")

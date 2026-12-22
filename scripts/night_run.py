@@ -110,6 +110,8 @@ def run_field(ra, dec, out, args, hard_stop):
         cmd += ["--max-parallax", str(args.max_parallax)]
     if not args.include_gaia_variables:
         cmd += ["--skip-gaia-variables"]
+    if args.stack_min:
+        cmd += ["--stack-min", str(args.stack_min)]
     out.mkdir(parents=True, exist_ok=True)
     log = open(out / "pipeline.log", "w")
     log.write(" ".join(cmd) + "\n\n")
@@ -201,6 +203,8 @@ def main():
                          "0 = all distances")
     ap.add_argument("--include-gaia-variables", action="store_true",
                     help="also search stars Gaia DR4 already flags VARIABLE (default: skip them, discovery mode)")
+    ap.add_argument("--stack-min", type=float, default=25,
+                    help="faint-signal lane: stacked-periodogram z-score threshold (0 = off)")
     ap.add_argument("--shortlist", type=int, default=10)
     ap.add_argument("--discoverer", default="W. O. Harris III")
     ap.add_argument("--last-start", default="05:00", help="don't start a new field after this time")

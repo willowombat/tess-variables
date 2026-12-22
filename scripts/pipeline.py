@@ -281,7 +281,7 @@ def run(step, script, args):
     return ok, mins, tail
 
 
-def shortlist(cand, n, min_agree):
+def shortlist(cand, n, min_agree, eb_slots=3, faint_slots=3):
     d = cand.copy()
     d["flags"] = d["flags"].fillna("")
     d["sectors_agree"] = pd.to_numeric(d.get("sectors_agree", 0), errors="coerce").fillna(0)
@@ -294,7 +294,14 @@ def shortlist(cand, n, min_agree):
         f" sectors agree (need {min_agree})"
     keep = d[~bad & ~weak].sort_values("priority", ascending=False)
     picked = keep.head(n)
-    d.loc[keep.index[n:], "shortlist_reason"] = f"below top {n} by priority"
+    # reserved places: eclipsing-binary-like and faint (stacked) signals rank below big smooth
+    # pulsators, but they are where Gaia is weakest, so always pixel-check a few of each
+    kind = keep.get("kind_hint", pd.Series("", index=keep.index)).fillna("")
+    for k, slots in (("eclipse-like", eb_slots), ("faint (stacked)", faint_slots)):
+        extra = keep[(kind == k) & ~keep.index.isin(picked.index)].head(
+            max(0, slots - int((kind[picked.index] == k).sum())))
+        picked = pd.concat([picked, extra])
+    d.loc[keep.index.difference(picked.index), "shortlist_reason"] = f"below top {n} by priority"
     d.loc[picked.index, "shortlist_reason"] = "SHORTLISTED"
     return picked, d
 
@@ -400,6 +407,12 @@ def main():
     ap.add_argument("--out", default="results")
     ap.add_argument("--shortlist", type=int, default=10, help="how many candidates to pixel-check")
     ap.add_argument("--min-agree", type=int, default=2, help="sectors that must agree on the period")
+    ap.add_argument("--eb-slots", type=int, default=3,
+                    help="extra pixel-check places for eclipse-like candidates outside the top --shortlist")
+    ap.add_argument("--faint-slots", type=int, default=3,
+                    help="extra pixel-check places for faint (stacked) candidates outside the top --shortlist")
+    ap.add_argument("--stack-min", type=float, default=0,
+                    help="faint-signal lane in the screen (stacked periodograms); 25 recommended, 0 = off")
     ap.add_argument("--discoverer", default="W. O. Harris III")
     ap.add_argument("--skip-screen", action="store_true", help="re-use an existing screen in --out")
     ap.add_argument("--history", action="append", default=[],
@@ -425,6 +438,7 @@ def main():
                           ["--ra", args.ra, "--dec", args.dec, "--radius", args.radius,
                            "--tmag-max", args.tmag_max, "--max-stars", args.max_stars, "--out", out]
                           + (["--max-parallax", args.max_parallax] if args.max_parallax else [])
+                          + (["--stack-min", args.stack_min] if args.stack_min else [])
                           + (["--skip-gaia-variables"] if args.skip_gaia_variables else []))
         steps.append(("screen", ok, mins))
         if not ok:
@@ -467,7 +481,7 @@ def main():
         tars_note = f"{n_in} already in TARS at the same period (dropped), {n_other} in TARS at a different period (kept)"
         print(f"TARS check: {tars_note}")
     (out / "tars_check.txt").write_text(tars_note + "\n")
-    picked, table = shortlist(cand, args.shortlist, args.min_agree)
+    picked, table = shortlist(cand, args.shortlist, args.min_agree, args.eb_slots, args.faint_slots)
     table.to_csv(out / "shortlist.csv", index=False)
     print(f"\nShortlisted {len(picked)} of {len(cand)} candidates: {', '.join(picked['tic'])}")
     if picked.empty:
