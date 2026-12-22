@@ -1,0 +1,36 @@
+TIC 238567825 = Gaia DR3/DR4 5513387983883965696   (V1.5, 22 Dec 2026)
+W. O. Harris III, ORCID 0009-0009-2484-0112
+
+RA 08 08 20.29, Dec -50 39 51.7 (J2000; 122.084558, -50.66435), Puppis. TESS mag 12.35, Teff (TIC) 7062 K.
+
+RESULT: delta Scuti star. First confirmation of variability, first period and first type.
+Gaia DR4 (2 Dec 2026) lists the star only as a POSSIBLE variable (phot_variable_flag POSSIBLE;
+present in vari_summary, absent from vari_classifier_result: no class, no period). No other
+catalogue or paper lists it as variable.
+
+PULSATION (TESS full-frame images, QLP, 8 sectors 2019-2025)
+  f1 = 12.590 c/d, P1 = 0.07943 d (1.906 h), semi-amplitude 2.6-3.8 ppt; full range 0.0076 TESS mag
+       per-sector periods 0.07942-0.07953 d (the 30-min-cadence sectors 7 and 9 are the least precise)
+       epoch of maximum BJD 2458530.0364
+  f2 = 14.116 c/d, P2 = 0.07084 d, semi-amplitude ~0.75 ppt, found after removing f1 in sectors
+       34, 36, 61 and 88 (noise ~0.1 ppt). f2/f1 = 1.121: an independent (non-radial) mode, not a harmonic.
+  Note: a strong peak near 35.4 c/d in the sector 8 periodogram is an alias of f1 (48 - 12.6 c/d,
+  30-min cadence), not a third mode.
+
+PIXEL CHECK (TESSCut): ON TARGET in sector 61 (variability peaks 2" from the star) and sector 88 (6").
+  The nearest comparable neighbour, TIC 238567756 (Tmag 12.8), shows no signal at P1.
+
+CATALOGUE AND LITERATURE CHECKS (all negative)
+  - VSX, ASAS-SN variables, Gaia DR3 variability: not listed.
+  - TARS (Boyle, Bouma & Mann 2026); Kliapets+2025 TESS pulsators; Prsa+2022 TESS EBs;
+    Green+2023 ellipsoidal candidates; Fetherolf+2023: not listed.
+  - VizieR all-catalogue cone search (10"): 60 catalogues, all surveys, photometry or stellar
+    parameters; none about variability.
+  - SciX/ADS full text (TIC number, Gaia source ID, 2MASS-style name): 0 papers.
+  - SIMBAD (IDIA mirror, 22 Dec 2026): no object within 20".
+
+FILES
+  TIC238567825_vsx.png     phase fold (sector 8), period per sector, periodogram
+  TIC238567825_s61.png, TIC238567825_s88.png   pixel checks
+  TIC238567825_screen.png  screening plot
+  vsx_submission.csv       VSX-style row; per_sector_periods.csv
