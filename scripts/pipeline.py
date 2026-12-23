@@ -242,7 +242,7 @@ def period_history(dirs, exclude):
 def flag_repeats(cand, hist):
     """Add 'repeat_period' to stars whose period also turns up in unrelated stars in other fields
     more often than chance allows. Instrument artefacts (e.g. 7.417 d) repeat; real stars don't."""
-    from math import exp, factorial, log
+    from math import exp, lgamma, log
     hist = hist.dropna(subset=["best_period_d"])
     if hist.empty:
         cand["repeat_matches"] = 0
@@ -254,7 +254,9 @@ def flag_repeats(cand, hist):
     for r in cand.itertuples():
         m = (abs(hp - r.best_period_d) / r.best_period_d < REPEAT_TOL) & (ht != r.tic)
         k = len(set(ht[m]))
-        pval = 1 - sum(exp(-lam) * lam ** i / factorial(i) for i in range(k)) if k else 1.0
+        # P(>= k chance matches) for a Poisson(lam), summed in log space: k can reach the hundreds
+        # for an instrument period once the survey history is large (factorial(k) overflows a float)
+        pval = max(0.0, 1 - sum(exp(-lam + i * log(lam) - lgamma(i + 1)) for i in range(k))) if k else 1.0
         matches.append(k)
         notes.append(k >= 2 and pval < 1e-3)
     cand = cand.copy()
