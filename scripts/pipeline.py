@@ -50,6 +50,8 @@ TESS_LIT = [
     ("J/ApJS/258/16", "Prsa+2022 TESS eclipsing binaries"),
     ("J/MNRAS/522/29/table3", "Green+2023 TESS ellipsoidal candidates"),
     ("J/ApJS/268/4", "Fetherolf+2023 TESS variability"),
+    # only the eclipsing-binary table (69k rows), not the 3.3-million-star full sample
+    ("J/A+A/691/A242/obaf-eb1", "IJspeert+2024 TESS OBAF eclipsing binaries"),
 ]
 TESS_LIT_RADIUS_AS = 21.0
 
