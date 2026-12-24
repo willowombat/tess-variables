@@ -117,14 +117,17 @@ LEFT JOIN gaiadr4.vari_rotation_modulation AS r ON r.source_id = g.source_id
 LEFT JOIN gaiadr4.vari_eclipsing_binary AS e ON e.source_id = g.source_id
 WHERE g.phot_variable_flag IN ('VARIABLE', 'POSSIBLE') AND g.phot_g_mean_mag < {gmax}
   AND 1 = CONTAINS(POINT(g.ra, g.dec), CIRCLE({ra}, {dec}, {radius_deg + 0.02}))"""
-    try:
-        r = requests.post(GAIA_TAP, data=dict(REQUEST="doQuery", LANG="ADQL", FORMAT="csv", QUERY=q),
-                          timeout=timeout)
-        r.raise_for_status()
-        return pd.read_csv(io.StringIO(r.text), dtype={"source_id": str})
-    except Exception as e:  # noqa: BLE001
-        print(f"Gaia DR4 query failed: {e}")
-        return None
+    for attempt in range(3):                      # the archive returns 503s at busy times
+        try:
+            r = requests.post(GAIA_TAP, data=dict(REQUEST="doQuery", LANG="ADQL", FORMAT="csv", QUERY=q),
+                              timeout=timeout)
+            r.raise_for_status()
+            return pd.read_csv(io.StringIO(r.text), dtype={"source_id": str})
+        except Exception as e:  # noqa: BLE001
+            print(f"Gaia DR4 query failed (attempt {attempt + 1}/3): {e}")
+            if attempt < 2:
+                time.sleep(60 * (attempt + 1))
+    return None
 
 
 def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
@@ -137,6 +140,8 @@ def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
     if gv is None:
         gv = gaia_dr4_variables(ra, dec, radius_deg)
     if gv is None:
+        # tag every candidate, so the night summary shows GAIA? instead of a misleading NEW?
+        cand["gaia_dr4"] = "Gaia DR4 NOT CHECKED (archive error) - check before calling it new"
         return cand, "QUERY FAILED (not checked)"
     n_known = n_flag = n_poss = n_nb = 0
     flags = list(cand["flags"].fillna(""))

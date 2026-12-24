@@ -308,14 +308,21 @@ def drop_gaia_dr4_variables(stars, ra, dec, radius_deg, match_as=3.0):
 WHERE g.phot_variable_flag = 'VARIABLE' AND g.phot_g_mean_mag < 16
   AND 1 = CONTAINS(POINT(g.ra, g.dec), CIRCLE({ra}, {dec}, {radius_deg + 0.02}))"""
     print("Querying Gaia DR4 for stars already flagged VARIABLE ...", flush=True)
-    try:
-        with Heartbeat("waiting for the Gaia archive"):
-            r = requests.post("https://gea.esac.esa.int/tap-server/tap/sync",
-                              data=dict(REQUEST="doQuery", LANG="ADQL", FORMAT="csv", QUERY=q), timeout=180)
-        r.raise_for_status()
-        gv = pd.read_csv(io.StringIO(r.text))
-    except Exception as e:  # noqa: BLE001
-        print(f"  WARNING: Gaia DR4 query failed ({e}); keeping all stars", flush=True)
+    gv = None
+    for attempt in range(3):                      # the archive returns 503s at busy times
+        try:
+            with Heartbeat("waiting for the Gaia archive"):
+                r = requests.post("https://gea.esac.esa.int/tap-server/tap/sync",
+                                  data=dict(REQUEST="doQuery", LANG="ADQL", FORMAT="csv", QUERY=q), timeout=180)
+            r.raise_for_status()
+            gv = pd.read_csv(io.StringIO(r.text))
+            break
+        except Exception as e:  # noqa: BLE001
+            print(f"  Gaia DR4 query failed (attempt {attempt + 1}/3): {e}", flush=True)
+            if attempt < 2:
+                time.sleep(60 * (attempt + 1))
+    if gv is None:
+        print("  WARNING: Gaia DR4 unavailable; keeping all stars", flush=True)
         return stars
     if not len(gv):
         print("  no Gaia DR4 variables in this field", flush=True)

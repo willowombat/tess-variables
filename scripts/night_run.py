@@ -288,7 +288,7 @@ def main():
         for p in passed:
             q = str(p.get("Quality", "OK"))
             g = str(p.get("Gaia DR4", "") or "")
-            tag = ("check" if q != "OK" else "NBR? " if g.startswith("NEIGHBOUR")
+            tag = ("check" if q != "OK" else "GAIA?" if "NOT CHECKED" in g else "NBR? " if g.startswith("NEIGHBOUR")
                    else "POSS?" if "POSSIBLE" in g else "P/T? " if g.startswith("Gaia DR4") else "NEW? ")
             L.append(f"    {tag} TIC {p['TIC']}  type {p['Suggested type']}  P = {p['Period (d)']} d  "
                      f"{p['Max mag']}-{p['Min mag']} TESS mag   -> {row['field']}/vsx/")
@@ -308,6 +308,7 @@ def main():
           f"All passed stars: {base / 'all_passed.csv'}",
           "NEW? = not in any catalogue checked; POSS? = Gaia DR4 calls it only a POSSIBLE variable;",
           "NBR? = a Gaia DR4 variable within 21\" (same TESS pixel) may be the real source;",
+          "GAIA? = the Gaia DR4 archive could not be reached, so it may already be a known variable;",
           "P/T? = Gaia DR4 flags it VARIABLE but gives no class or matching period,",
           "so our period/type would be the first. Each still needs the VizieR + SciX/ADS check and a look at its plot."]
     summary = base / f"NIGHT_{now:%Y-%m-%d}.txt"
