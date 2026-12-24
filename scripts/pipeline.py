@@ -447,7 +447,9 @@ def main():
         steps.append(("screen", ok, mins))
         if not ok:
             write_report(out, args, steps)
-            return
+            # a failed screen (e.g. MAST "Request failed") must not count as a finished field:
+            # a non-zero exit makes night_run record an error, so the field is retried later
+            sys.exit(2)
     cand_csv = out / "candidates.csv"
     if not cand_csv.exists():
         print(f"No {cand_csv} - nothing to do.")
