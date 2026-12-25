@@ -24,6 +24,8 @@ CATALOGUE AND LITERATURE CHECKS (all negative)
   - VSX, ASAS-SN variables, Gaia DR3 variability: not listed.
   - TARS (Boyle, Bouma & Mann 2026); Kliapets+2025 TESS pulsators; Prsa+2022 TESS EBs;
     Green+2023 ellipsoidal candidates; Fetherolf+2023: not listed.
+    (Clarified 25 Dec 2026: Green+2023 table2, which lists results for all TESS targets, includes this star
+    with score 0.081 and an unrelated fitted Porb of 2.29 d; it is not one of their candidates.)
   - VizieR all-catalogue cone search (10"): 60 catalogues, all surveys, photometry or stellar
     parameters; none about variability.
   - SciX/ADS full text (TIC number, Gaia source ID, 2MASS-style name): 0 papers.

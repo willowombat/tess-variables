@@ -1,0 +1,44 @@
+TIC 238546082 (Gaia DR3 5514647818056920832) and its neighbour Gaia DR4 5514647818046321664
+(V1.6, 25 Dec 2026)   W. O. Harris III, ORCID 0009-0009-2484-0112
+
+Target: RA 08 07 41.14, Dec -48 24 08.3 (J2000; 121.921424, -48.402313), Puppis. TESS mag 12.04,
+Gaia G 12.47, BP-RP 0.83, Teff (TIC) 6485 K.
+
+RESULT: detached eclipsing binary (EA) with P = 0.32982 d, seen in the TESS light curve of
+TIC 238546082. The eclipses are most likely on the neighbour 3.0" away, Gaia DR4 5514647818046321664
+(G 13.72, BP-RP 0.87), which Gaia DR4 flags POSSIBLE, while it flags TIC 238546082 itself
+NON_VARIABLE. TESS (21" pixels) cannot separate the two stars; ground-based photometry is needed
+to confirm which one varies.
+
+ECLIPSES (TESS full-frame images, QLP, sectors 7, 8, 9, 34, 35, 61, 62, 88, 89; 2019-2025)
+  P = 0.329816 d (sectors 34-89 combined, phase dispersion; the pipeline's 0.1649 d is P/2)
+  Epoch of primary minimum BJD 2460702.0853
+  Combined light (TIC 238546082 + neighbour): primary depth ~13-14 mmag, secondary ~7 mmag at phase 0.50
+  (sector 7, 30-min cadence, shows ~7 and ~4 mmag because the long exposures smear the eclipses).
+  Eclipse full width at half depth about 0.085 in phase (~40 min). Flat between eclipses: detached (EA).
+  Range in the TESS band, combined light: 12.038 to 12.052 (secondary minimum 12.045).
+  If the neighbour is the eclipsing star (it supplies about 24% of the combined Gaia G flux), its own
+  eclipses are roughly 5-6% (primary) and 3% (secondary) deep.
+
+PIXEL CHECK (TESSCut): signal peaks 7" from TIC 238546082 in sector 88, in the pixel that holds both
+  stars. Nearest bright neighbour TIC 238562151 (Tmag 11.1): no signal.
+
+GAIA DR4 NEIGHBOURS (within 45", G < 19)
+  3.0" G 13.72 POSSIBLE (5514647818046321664) <- probable source
+  16.5" G 16.62 NON_VARIABLE; 26.8" G 18.80 VARIABLE (6.3 mag fainter - too faint);
+  36.4" G 17.32 NON_VARIABLE
+
+CATALOGUE AND LITERATURE CHECKS (25 Dec 2026)
+  - VizieR (Harvard mirror), 20" cone, one by one: VSX, GCVS, Gaia DR3 variability, Prsa+2022,
+    IJspeert+2024, Fetherolf+2023, ZTF periodic, ATLAS, WISE, Kliapets+2025: not listed.
+  - Green+2023 (J/MNRAS/522/29): present only in table2 (results for all TESS targets) with fitted
+    Porb 0.329646 d and score 0.229 - the same period, but below their candidate threshold, so not
+    classified as a candidate. Worth citing in any write-up.
+  - SciX/ADS full text for TIC 238546082 and both Gaia IDs: 0 papers.
+  - VizieR all-catalogue search and SIMBAD: services unavailable on 25 Dec 2026. To repeat.
+
+FILES
+  TIC238546082_vsx.png     pipeline plot (folded at P/2), period per sector, periodogram
+  TIC238546082_s88.png     pixel check
+  vsx_submission_pipeline.csv  pipeline's VSX-style row (gives P/2 and the half-depth range; superseded
+                           by the values above); per_sector_periods.csv (P/2 per sector)

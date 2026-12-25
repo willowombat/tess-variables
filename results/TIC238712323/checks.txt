@@ -1,0 +1,48 @@
+TIC 238712323 = Gaia DR3/DR4 5513395336869856128   (V1.6, 25 Dec 2026)
+W. O. Harris III, ORCID 0009-0009-2484-0112
+
+RA 08 12 08.84, Dec -51 00 28.3 (J2000; 123.036822, -51.007855), Puppis. TESS mag 12.60, Gaia G 12.99,
+BP-RP 0.82, Teff (TIC) 9292 K.
+
+RESULT: multiperiodic delta Scuti star. First confirmation of variability, first periods and first type.
+Gaia DR4 (2 Dec 2026) lists the star only as a POSSIBLE variable (phot_variable_flag POSSIBLE;
+no class, no period). No other catalogue or paper lists it as variable.
+
+PULSATION (TESS full-frame images, QLP, sectors 8, 9, 34, 36, 61, 63, 88; 2019-2025)
+  f1 = 6.199(1) c/d, P1 = 0.16132(1) d (3.87 h), semi-amplitude 2.9-3.7 mmag; full range 0.0063 TESS mag
+       (12.595-12.601). Uncertainty = standard deviation of the per-sector periods in the five
+       10-min/200-s sectors. Epoch of maximum BJD 2458530.0672.
+  Further frequencies, found by prewhitening, present in every sector:
+       f2 = 8.475 c/d (0.11800 d), 1.1-1.5 mmag
+       f3 = 10.589 c/d (0.09444 d), 0.7-1.0 mmag
+       2.111 c/d, 0.6-1.2 mmag  = f3 - f2 within 0.003 c/d (combination frequency, or a g mode)
+       2.28 c/d, about 1.1-1.7 mmag in sectors 61, 63, 88 = f2 - f1 within 0.003 c/d
+  f1, f2 and f3 are not harmonics or simple combinations of one another, so the star has at least
+  three independent p modes. If the 2.1 c/d peak is an independent g mode rather than a combination,
+  the star would be a delta Scuti / gamma Doradus hybrid; this note does not decide that.
+  Caution: Teff 9292 K is at the hot edge of the delta Scuti instability strip.
+
+PIXEL CHECK (TESSCut): ON TARGET in sector 88 (variability peaks 5" from the star).
+  Sector 89 cutout had no usable starlight (not checked there).
+
+GAIA DR4 NEIGHBOURS (within 45", G < 19)
+  13.1" G 16.75 NON_VARIABLE; 28.0" G 16.88 NON_VARIABLE; 30.1" G 18.76 NON_VARIABLE;
+  30.9" G 18.71 VARIABLE (5.7 mag fainter: would need a >100% dip to cause the signal - impossible);
+  39.7" G 17.55 NON_VARIABLE; 42.1" G 18.71 NON_VARIABLE.
+
+CATALOGUE AND LITERATURE CHECKS (25 Dec 2026)
+  - VizieR (Harvard mirror), 20" cone, one by one: VSX (B/vsx), GCVS, Gaia DR3 variability
+    (I/358 vclassre, veb), Prsa+2022 TESS EBs, IJspeert+2024 OBAF EBs, Fetherolf+2023, ZTF periodic
+    (J/ApJS/249/18), ATLAS (J/AJ/156/241), WISE (J/ApJS/237/28), Kliapets+2025: not listed.
+  - Green+2023 (J/MNRAS/522/29): present only in table2, "results for all TESS input targets", with
+    score 0.083 and fitted Porb 0.3225 d (= 2 x P1, the ellipsoidal assumption). Not an ellipsoidal
+    candidate. Not a variability claim.
+  - SciX/ADS full text for TIC 238712323 and Gaia 5513395336869856128: 0 papers
+    (search verified with a positive control).
+  - VizieR all-catalogue cone search: timed out on the Harvard mirror; CDS was down. To repeat.
+  - SIMBAD: all mirrors (CDS, Harvard, IDIA) unavailable on 25 Dec 2026. To repeat.
+
+FILES
+  TIC238712323_vsx.png     phase fold (sector 8), period per sector, periodogram
+  TIC238712323_s88.png     pixel check
+  vsx_submission.csv       VSX-style row from the pipeline; per_sector_periods.csv

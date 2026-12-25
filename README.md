@@ -2,6 +2,12 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25392258.svg)](https://doi.org/10.5281/zenodo.25392258)
 
+> **V1.6 (25 Dec 2026): two more stars that Gaia DR4 lists only as POSSIBLE variables.**
+> - **TIC 238712323** (Gaia DR3 5513395336869856128): a multiperiodic δ Scuti star, P1 = 0.16132 d (6.199 c/d, 3.87 h), with further modes at 8.475 and 10.589 c/d. First confirmation, periods and type. See `results/TIC238712323/checks.txt`.
+> - **Eclipsing binary, P = 0.32982 d**, found in the light curve of TIC 238546082 but most likely on its neighbour 3" away, Gaia DR4 5514647818046321664 (G 13.7, flagged POSSIBLE; the TIC star itself is NON_VARIABLE). TESS cannot separate the two stars. See `results/TIC238546082/checks.txt`.
+>
+> **Clarification (V1.6):** "not in Green+ 2023" in earlier versions means not among their ellipsoidal candidates. Their all-targets results table (J/MNRAS/522/29/table2) includes TIC 238567825, 238712323 and 238546082 with low scores; for TIC 238546082 it records the same 0.3296 d period.
+>
 > **V1.5 (22 Dec 2026): TIC 238567825, a δ Scuti star.** First confirmation of variability, period (0.07943 d = 1.91 h, plus a second mode at 14.116 c/d) and type for a star that Gaia DR4 lists only as a POSSIBLE variable. Not in any other catalogue, SIMBAD or the literature. See `results/TIC238567825/checks.txt`.
 >
 > **V1.3 (20 Dec 2026): first periods and types for five known variables.** Gaia DR4 (2 Dec 2026) flags these stars as variable but gives no class or period. From TESS: three δ Scuti stars (TIC 269069179, 269564720, 269336622), one likely α² CVn star (TYC 8143-2928-1) and one of uncertain type (TYC 8143-2597-1). See `results/candidates_2026-12-20/checks.txt`.
@@ -10,7 +16,7 @@
 >
 > **Correction (V1.1):** the V1.0 claim that TYC 8143-3220-1 is a new variable was wrong. Its period was already published by the TESS All-Sky Rotation Survey (TARS; Boyle, Bouma & Mann 2026, arXiv:2603.05586). See *Status* below.
 
-**Cite as:** Harris, W. O., III (2026). *TESS variable-star search* (V1.5). Zenodo. https://doi.org/10.5281/zenodo.25392258 (all versions; V1.1: 10.5281/zenodo.25429105) (ORCID [0009-0009-2484-0112](https://orcid.org/0009-0009-2484-0112))
+**Cite as:** Harris, W. O., III (2026). *TESS variable-star search* (V1.6). Zenodo. https://doi.org/10.5281/zenodo.25392258 (all versions; V1.1: 10.5281/zenodo.25429105) (ORCID [0009-0009-2484-0112](https://orcid.org/0009-0009-2484-0112))
 
 **Write-up:** [Hunting for new variable stars in NASA TESS data: one false start, three confirmations, one candidate](https://willowombat.github.io/blog/astronomy/2026/12/19/tess-variable-stars-candidate/) (blog post, 19 Dec 2026); follow-up: [First overnight survey of TESS data](https://willowombat.github.io/blog/astronomy/2026/12/20/tess-first-night-survey/) (20 Dec 2026)
 
@@ -104,5 +110,7 @@ VSX remarks now say when SIMBAD couldn't be checked; candidates are checked agai
 - [x] Gaia DR4 check (Dec 20, 2026): all six flagged variable, none classified or with a period; now in the pipeline
 - [x] SIMBAD check for the V1.3 stars: none listed as variable (Dec 20, 2026)
 - [x] TIC 238567825: all checks done, archived in V1.5 (Dec 22, 2026)
-- [ ] Submit periods/types for all six, and TIC 238567825, to VSX when VSX 2.0 opens (mid-2027)
+- [x] TIC 238712323 and the TIC 238546082 eclipsing binary: checks done, archived in V1.6 (Dec 25, 2026); SIMBAD and VizieR all-catalogue search to repeat when the services return
+- [ ] Paper on TIC 238567825 for OEJV (in preparation)
+- [ ] Submit periods/types for all six, TIC 238567825, TIC 238712323 and the TIC 238546082 binary to VSX when VSX 2.0 opens (mid-2027)
 - [ ] Survey beyond 500 pc (outside TARS) for more new variables (VSX registration closed Dec 14, 2026; waiting for VSX 2.0, planned mid-2027)
