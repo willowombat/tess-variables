@@ -93,6 +93,9 @@ OFF-target pixel sectors at any period; merge same-period blend pairs; δ Scuti 
 stars already in TESS-era catalogues (Kliapets+ 2025, Prsa+ 2022, Green+ 2023, Fetherolf+ 2023);
 VSX remarks now say when SIMBAD couldn't be checked; candidates are checked against Gaia DR4 in the ESA archive
 (classified or same-period stars dropped, VARIABLE-only stars kept and labelled "P/T?" in the night summary).
+Since 27 Dec 2026: candidates whose period matches (1x, 2x or 0.5x, within 1%) a catalogued variable 2"-90" away
+(VSX, Gaia DR3 eclipsing binaries, ASAS-SN, Gaia DR4 rotation/EB periods) are dropped as leaked light from that
+neighbour; matches are listed in each field's `known_neighbour_check.txt`.
 
 ### Status / to do
 

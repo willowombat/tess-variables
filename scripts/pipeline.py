@@ -41,7 +41,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import tars  # noqa: E402
 SYSTEMATIC = {"common_period", "orbit_alias", "long_period", "repeat_period", "in_TARS", "bright_contaminant",
-              "in_TESS_lit", "in_GaiaDR4"}
+              "in_TESS_lit", "in_GaiaDR4", "known_neighbour"}
 
 # TESS-era variability catalogues that VSX / Gaia / ASAS-SN don't cover yet. Each caught stars
 # that the screen's catalogue check passed as "possibly new" (Dec 2026).
@@ -139,6 +139,8 @@ def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
         return cand, "not checked (no field centre)"
     if gv is None:
         gv = gaia_dr4_variables(ra, dec, radius_deg)
+    if isinstance(gv, str):          # caller already tried and the query failed
+        gv = None
     if gv is None:
         # tag every candidate, so the night summary shows GAIA? instead of a misleading NEW?
         cand["gaia_dr4"] = "Gaia DR4 NOT CHECKED (archive error) - check before calling it new"
@@ -192,7 +194,98 @@ def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
                   f"{n_flag} VARIABLE only, {n_poss} POSSIBLE only, {n_nb} with a Gaia variable neighbour (kept)")
 
 
-CONTAMINANT_DMAG = 4.0         # a neighbour this many mag brighter (within the screen's 3-pixel search) swamps the target
+# A catalogued variable a few TESS pixels away can leak its signal into the target's light curve
+# (TIC 269334010, 27 Dec 2026: a VSX/Gaia DR3 eclipsing binary 47" away, same 4.24 d period).
+# Any catalogued variable within KNOWN_NBR_AS whose period matches the candidate's (or 2x / 0.5x)
+# within KNOWN_NBR_TOL is taken to be the real source ('known_neighbour', dropped like a known variable).
+KNOWN_NBR_AS = 90.0
+KNOWN_NBR_MIN_AS = 2.0          # closer than this it is the star itself
+KNOWN_NBR_TOL = 0.01
+KNOWN_NBR_CATS = [               # (VizieR table, label, name column, period column, column holds a frequency)
+    ("B/vsx/vsx", "VSX", "Name", "Period", False),
+    ("I/358/veb", "Gaia DR3 EB", "Source", "Freq", True),
+    ("II/366/catalog", "ASAS-SN", "ID", "Per", False),
+]
+
+
+def _period_match(p, q, tol=KNOWN_NBR_TOL):
+    """'' if no match, else '1x', '2x' or '0.5x' (q relative to p)."""
+    if not (p and q) or not (np.isfinite(p) and np.isfinite(q)) or p <= 0 or q <= 0:
+        return ""
+    for k, lab in ((1, "1x"), (2, "2x"), (0.5, "0.5x")):
+        if abs(q / (p * k) - 1) < tol:
+            return lab
+    return ""
+
+
+def known_variable_periods(ra, dec, radius_deg, gv=None):
+    """Every catalogued variable with a period in the field (+ margin): DataFrame (ra, dec, label, period).
+    gv: the Gaia DR4 VARIABLE/POSSIBLE table, if already fetched. Returns (table, failed_catalogues)."""
+    import astropy.units as u
+    from astropy.coordinates import SkyCoord
+    import tess_variable_screen as tvs
+    c0 = SkyCoord(ra * u.deg, dec * u.deg)
+    rows, failed = [], []
+    for cat, label, ncol, pcol, is_freq in KNOWN_NBR_CATS:
+        res = tvs.viz_query(cat, c0, (radius_deg + KNOWN_NBR_AS / 3600 + 0.02) * u.deg,
+                            columns=("**", "_RAJ2000", "_DEJ2000"), row_limit=-1, timeout=120)
+        if res is None:
+            failed.append(label)
+            continue
+        for t in res:
+            cols = t.colnames
+            pc = pcol if pcol in cols else ("Period" if "Period" in cols else None)
+            if pc is None or "_RAJ2000" not in cols:
+                continue
+            for r in t:
+                try:
+                    v = float(r[pc])
+                except (TypeError, ValueError):
+                    continue
+                if not np.isfinite(v) or v <= 0:
+                    continue
+                per = 1 / v if is_freq else v
+                name = str(r[ncol]).strip() if ncol in cols else ""
+                rows.append(dict(ra=float(r["_RAJ2000"]), dec=float(r["_DEJ2000"]), period=per,
+                                 label=f"{label} {name}".strip()))
+    if gv is not None and len(gv):
+        for g in gv.itertuples():
+            for per, kind in ((getattr(g, "grot", np.nan), "rotation"),
+                              (1 / g.geb_freq if pd.notna(getattr(g, "geb_freq", np.nan)) and g.geb_freq else np.nan, "EB")):
+                if pd.notna(per) and per > 0:
+                    rows.append(dict(ra=g.ra, dec=g.dec, period=float(per), label=f"Gaia DR4 {g.source_id} ({kind})"))
+    return pd.DataFrame(rows, columns=["ra", "dec", "period", "label"]), failed
+
+
+def flag_known_neighbours(cand, known):
+    """Flag candidates with a catalogued variable 2"-90" away at the same period (or 2x / 0.5x).
+    Adds a 'known_nbr' note; returns (cand, number flagged)."""
+    cand = cand.copy()
+    cand["known_nbr"] = ""
+    if known is None or known.empty or "ra" not in cand:
+        return cand, 0
+    flags = list(cand["flags"].fillna(""))
+    n = 0
+    for i, r in enumerate(cand.itertuples()):
+        if pd.isna(r.ra) or pd.isna(r.best_period_d):
+            continue
+        d = 3600 * np.hypot((known["ra"] - r.ra) * np.cos(np.radians(r.dec)), known["dec"] - r.dec)
+        near = known[(d > KNOWN_NBR_MIN_AS) & (d <= KNOWN_NBR_AS)]
+        hits = []
+        for k, kv in near.iterrows():
+            m = _period_match(r.best_period_d, kv["period"])
+            if m:
+                hits.append((d[k], f"{kv['label']} {d[k]:.0f}\" away, P = {kv['period']:.5g} d ({m} ours)"))
+        if hits:
+            hits.sort()
+            cand.iat[i, cand.columns.get_loc("known_nbr")] = "; ".join(h for _, h in hits[:3])
+            flags[i] = (flags[i] + ",known_neighbour").strip(",")
+            n += 1
+    cand["flags"] = flags
+    return cand, n
+
+
+CONTAMINANT_DMAG = 4.0        # a neighbour this many mag brighter (within the screen's 3-pixel search) swamps the target
 BLEND_SEP_AS = 21.0            # two passed stars closer than one TESS pixel with the same period = one system
 
 
@@ -470,9 +563,21 @@ def main():
         cand, lit_note = flag_tess_literature(cand, args.ra, args.dec, args.radius)
         print(f"TESS literature check: {lit_note}")
         (out / "tess_lit_check.txt").write_text(lit_note + "\n")
-        cand, g_note = flag_gaia_dr4(cand, args.ra, args.dec, args.radius)
+        gv = gaia_dr4_variables(args.ra, args.dec, args.radius)
+        cand, g_note = flag_gaia_dr4(cand, args.ra, args.dec, args.radius,
+                                     gv=gv if gv is not None else "failed")
         print(f"Gaia DR4 check: {g_note}")
         (out / "gaia_dr4_check.txt").write_text(g_note + "\n")
+        known, kfail = known_variable_periods(args.ra, args.dec, args.radius, gv)
+        cand, n_kn = flag_known_neighbours(cand, known)
+        kn_note = (f"{len(known)} catalogued variables with periods in the field; {n_kn} candidate(s) share a period "
+                   f"with one {KNOWN_NBR_MIN_AS:.0f}-{KNOWN_NBR_AS:.0f}\" away (dropped)")
+        if kfail:
+            kn_note += f"; QUERY FAILED for {', '.join(kfail)} (not checked)"
+        for r in cand[cand["known_nbr"] != ""].itertuples():
+            kn_note += f"\n  TIC {r.tic} (P {r.best_period_d:.5g} d): {r.known_nbr}"
+        print(f"Known-neighbour check: {kn_note}")
+        (out / "known_neighbour_check.txt").write_text(kn_note + "\n")
     n_bc = int(cand["flags"].fillna("").str.contains("bright_contaminant").sum())
     if n_bc:
         print(f"Bright-contaminant check: {n_bc} star(s) next to a neighbour >= {CONTAMINANT_DMAG:.0f} mag brighter (dropped)")
