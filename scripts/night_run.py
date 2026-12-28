@@ -307,7 +307,8 @@ def main():
           f"Survey so far: {n_ok} fields done. "
           f"All passed stars: {base / 'all_passed.csv'}",
           "NEW? = not in any catalogue checked; POSS? = Gaia DR4 calls it only a POSSIBLE variable;",
-          "NBR? = a Gaia DR4 variable within 21\" (same TESS pixel) may be the real source;",
+          "NBR? = a Gaia DR4 variable within 21\" (same TESS pixel), or one about as bright or brighter within 45\",",
+          "       may be the real source;",
           "GAIA? = the Gaia DR4 archive could not be reached, so it may already be a known variable;",
           "P/T? = Gaia DR4 flags it VARIABLE but gives no class or matching period,",
           "so our period/type would be the first. Each still needs the VizieR + SciX/ADS check and a look at its plot."]

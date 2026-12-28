@@ -101,6 +101,8 @@ def flag_tess_literature(cand, ra, dec, radius_deg):
 GAIA_TAP = "https://gea.esac.esa.int/tap-server/tap/sync"
 GAIA_MATCH_AS = 3.0
 GAIA_NEIGHBOUR_AS = 21.0
+BRIGHT_NBR_AS = 45.0           # beyond one pixel, flag only Gaia variables at least this close...
+BRIGHT_NBR_DMAG = 1.0          # ...and no more than this many mag fainter than the target (G ~ Tmag + 0.5)
 
 
 def gaia_dr4_variables(ra, dec, radius_deg, gmax=17.0, timeout=180):
@@ -162,6 +164,21 @@ def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
                 cand.iat[i, cand.columns.get_loc("gaia_dr4")] = (
                     f"NEIGHBOUR: Gaia DR4 VARIABLE star {d[k]:.0f}\" away (G {gv.loc[k, 'phot_g_mean_mag']:.1f}),"
                     " inside the same TESS pixel - it may be the real source")
+                n_nb += 1
+                continue
+            # one to two pixels away: only a variable about as bright as the target, or brighter, matters
+            # (TIC 238768008 and 238730275, 27 Dec 2026: Gaia variables 21-23" away, G 13.3 and 11.3)
+            tg = getattr(r, "Tmag", np.nan)
+            g_lim = (tg + 0.5 + BRIGHT_NBR_DMAG) if pd.notna(tg) else 99
+            nb = gv[(d > GAIA_NEIGHBOUR_AS) & (d <= BRIGHT_NBR_AS) & (gv["gflag"] == "VARIABLE")
+                    & (gv["phot_g_mean_mag"] <= g_lim)]
+            if len(nb):
+                k = d[nb.index].idxmin()
+                cls = gv.loc[k, "gclass"] if "gclass" in gv and pd.notna(gv.loc[k, "gclass"]) else ""
+                cand.iat[i, cand.columns.get_loc("gaia_dr4")] = (
+                    f"NEIGHBOUR: Gaia DR4 VARIABLE star {d[k]:.0f}\" away (G {gv.loc[k, 'phot_g_mean_mag']:.1f}"
+                    f"{', class ' + cls if cls else ''}), about as bright as the target or brighter - it may be the "
+                    "real source")
                 n_nb += 1
             continue
         g = gv.iloc[j]

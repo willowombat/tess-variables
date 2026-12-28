@@ -96,6 +96,8 @@ VSX remarks now say when SIMBAD couldn't be checked; candidates are checked agai
 Since 27 Dec 2026: candidates whose period matches (1x, 2x or 0.5x, within 1%) a catalogued variable 2"-90" away
 (VSX, Gaia DR3 eclipsing binaries, ASAS-SN, Gaia DR4 rotation/EB periods) are dropped as leaked light from that
 neighbour; matches are listed in each field's `known_neighbour_check.txt`.
+Since 28 Dec 2026: a Gaia DR4 VARIABLE star 21"-45" away that is about as bright as the target or brighter
+(G <= Tmag + 1.5) also gives the NBR? tag, with or without a published period.
 
 ### Status / to do
 
