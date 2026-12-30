@@ -313,6 +313,8 @@ def main():
           "P/T? = Gaia DR4 flags it VARIABLE but gives no class or matching period,",
           "so our period/type would be the first. Each still needs the VizieR + SciX/ADS check and a look at its plot."]
     summary = base / f"NIGHT_{now:%Y-%m-%d}.txt"
+    if 6 <= now.hour < 18:                       # a daytime run: don't let tonight's summary overwrite it
+        summary = base / f"DAY_{now:%Y-%m-%d}.txt"
     summary.write_text("\n".join(L) + "\n")
     print("\n" + "\n".join(L))
 
