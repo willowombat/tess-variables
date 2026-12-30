@@ -132,6 +132,26 @@ WHERE g.phot_variable_flag IN ('VARIABLE', 'POSSIBLE') AND g.phot_g_mean_mag < {
     return None
 
 
+
+def _gaia_neighbour_note(gv, d, tmag):
+    """Note on a Gaia DR4 VARIABLE star that could be the real source, or ''.
+    Within one TESS pixel (21") any VARIABLE star counts; 21-45" only one about as bright as the target or brighter."""
+    nb = gv[(d > GAIA_MATCH_AS) & (d <= GAIA_NEIGHBOUR_AS) & (gv["gflag"] == "VARIABLE")]
+    if len(nb):
+        k = d[nb.index].idxmin()
+        return (f"NEIGHBOUR: Gaia DR4 VARIABLE star {d[k]:.0f}\" away (G {gv.loc[k, 'phot_g_mean_mag']:.1f}),"
+                " inside the same TESS pixel - it may be the real source")
+    g_lim = (tmag + 0.5 + BRIGHT_NBR_DMAG) if pd.notna(tmag) else 99
+    nb = gv[(d > GAIA_NEIGHBOUR_AS) & (d <= BRIGHT_NBR_AS) & (gv["gflag"] == "VARIABLE")
+            & (gv["phot_g_mean_mag"] <= g_lim)]
+    if len(nb):
+        k = d[nb.index].idxmin()
+        cls = gv.loc[k, "gclass"] if "gclass" in gv and pd.notna(gv.loc[k, "gclass"]) else ""
+        return (f"NEIGHBOUR: Gaia DR4 VARIABLE star {d[k]:.0f}\" away (G {gv.loc[k, 'phot_g_mean_mag']:.1f}"
+                f"{', class ' + cls if cls else ''}), about as bright as the target or brighter - it may be the "
+                "real source")
+    return ""
+
 def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
     """Adds a 'gaia_dr4' note per candidate; flags 'in_GaiaDR4' if Gaia already classified it or
     measured the same period. Returns (cand, note). gv: pre-fetched table (for the self-test)."""
@@ -156,36 +176,22 @@ def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
             break
         d = 3600 * np.hypot((gv["ra"] - r.ra) * np.cos(np.radians(r.dec)), gv["dec"] - r.dec)
         j = int(np.argmin(d))
+        nbn = _gaia_neighbour_note(gv, d, getattr(r, "Tmag", np.nan))
         if d.iloc[j] > GAIA_MATCH_AS:
-            # not variable in Gaia itself: is there a Gaia variable within one TESS pixel (21")?
-            nb = gv[(d > GAIA_MATCH_AS) & (d <= GAIA_NEIGHBOUR_AS) & (gv["gflag"] == "VARIABLE")]
-            if len(nb):
-                k = d[nb.index].idxmin()
-                cand.iat[i, cand.columns.get_loc("gaia_dr4")] = (
-                    f"NEIGHBOUR: Gaia DR4 VARIABLE star {d[k]:.0f}\" away (G {gv.loc[k, 'phot_g_mean_mag']:.1f}),"
-                    " inside the same TESS pixel - it may be the real source")
-                n_nb += 1
-                continue
-            # one to two pixels away: only a variable about as bright as the target, or brighter, matters
-            # (TIC 238768008 and 238730275, 27 Dec 2026: Gaia variables 21-23" away, G 13.3 and 11.3)
-            tg = getattr(r, "Tmag", np.nan)
-            g_lim = (tg + 0.5 + BRIGHT_NBR_DMAG) if pd.notna(tg) else 99
-            nb = gv[(d > GAIA_NEIGHBOUR_AS) & (d <= BRIGHT_NBR_AS) & (gv["gflag"] == "VARIABLE")
-                    & (gv["phot_g_mean_mag"] <= g_lim)]
-            if len(nb):
-                k = d[nb.index].idxmin()
-                cls = gv.loc[k, "gclass"] if "gclass" in gv and pd.notna(gv.loc[k, "gclass"]) else ""
-                cand.iat[i, cand.columns.get_loc("gaia_dr4")] = (
-                    f"NEIGHBOUR: Gaia DR4 VARIABLE star {d[k]:.0f}\" away (G {gv.loc[k, 'phot_g_mean_mag']:.1f}"
-                    f"{', class ' + cls if cls else ''}), about as bright as the target or brighter - it may be the "
-                    "real source")
+            # not variable in Gaia itself: is there a Gaia variable that could be the source?
+            if nbn:
+                cand.iat[i, cand.columns.get_loc("gaia_dr4")] = nbn
                 n_nb += 1
             continue
         g = gv.iloc[j]
         if g["gflag"] == "POSSIBLE":
-            cand.iat[i, cand.columns.get_loc("gaia_dr4")] = (
-                f"Gaia DR4 {g['source_id']}: POSSIBLE variable only (not confirmed or classified by Gaia)")
-            n_poss += 1
+            note = f"Gaia DR4 {g['source_id']}: POSSIBLE variable only (not confirmed or classified by Gaia)"
+            if nbn:   # a confirmed Gaia variable nearby is the likelier source (TIC 238759503, 29 Dec 2026)
+                note = nbn + "; the target itself is " + note
+                n_nb += 1
+            else:
+                n_poss += 1
+            cand.iat[i, cand.columns.get_loc("gaia_dr4")] = note
             continue
         periods = [x for x in (g["grot"], 1 / g["geb_freq"] if pd.notna(g["geb_freq"]) and g["geb_freq"] else np.nan)
                    if pd.notna(x)]
@@ -204,6 +210,8 @@ def flag_gaia_dr4(cand, ra, dec, radius_deg, gv=None):
         else:
             note += " (no class, no matching period: our period/type would be first)"
             n_flag += 1
+            if nbn:
+                note = nbn + "; the target itself is " + note
         cand.iat[i, cand.columns.get_loc("gaia_dr4")] = note
     cand["flags"] = flags
     return cand, (f"{(gv['gflag'] == 'VARIABLE').sum()} VARIABLE + {(gv['gflag'] == 'POSSIBLE').sum()} POSSIBLE "
