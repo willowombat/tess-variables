@@ -415,10 +415,19 @@ VIZ_MAX_FAILS = 2   # after this many failures a mirror is skipped for the rest 
 
 
 def viz_query(catalog, coord, radius, columns=("**",), row_limit=50, timeout=30):
-    """query_region with automatic fallback across VizieR mirrors.
+    """query_region with automatic fallback across VizieR mirrors, and, when every mirror
+    fails, to the source archive for the catalogues that have one (VSX -> AAVSO's VSX API;
+    Gaia DR3 tables -> the ESA Gaia archive).
 
-    Returns an astroquery TableList, or None if every mirror failed.
+    Returns an astroquery TableList (or a list of astropy Tables from a fallback), or None.
     """
+    r = _viz_mirrors(catalog, coord, radius, columns, row_limit, timeout)
+    if r is not None or catalog not in _FALLBACKS:
+        return r
+    return _fallback_query(catalog, coord, radius, row_limit, timeout)
+
+
+def _viz_mirrors(catalog, coord, radius, columns, row_limit, timeout):
     from astroquery.vizier import Vizier
     servers = ([_viz_state["good"]] if _viz_state["good"] else []) + \
               [s for s in VIZIER_SERVERS if s != _viz_state["good"]]
@@ -429,7 +438,8 @@ def viz_query(catalog, coord, radius, columns=("**",), row_limit=50, timeout=30)
         if not _viz_state["gave_up"]:
             _viz_state["gave_up"] = True
             print("\n  VizieR looks down on every mirror; skipping further VizieR queries "
-                  "this run (those checks are marked 'query failed').", flush=True)
+                  "this run. VSX and Gaia DR3 come from their own archives instead; other "
+                  "catalogues (ASAS-SN, TESS literature) are marked 'query failed'.", flush=True)
         return None
     for server in servers:
         try:
@@ -450,6 +460,103 @@ def viz_query(catalog, coord, radius, columns=("**",), row_limit=50, timeout=30)
             if _viz_state["good"] == server:
                 _viz_state["good"] = None
     return None
+
+
+# ---- fallbacks for when VizieR is down -------------------------------------------------
+VSX_API = "https://vsx.aavso.org/index.php"
+GAIA_ARCHIVE_TAP = "https://gea.esac.esa.int/tap-server/tap/sync"
+
+
+def _fb_vsx(ra, dec, rdeg, row_limit, timeout):
+    import requests
+    r = requests.get(VSX_API, params=dict(view="api.list", ra=f"{ra:.6f}", dec=f"{dec:.6f}",
+                                          radius=f"{rdeg:.5f}", format="json"), timeout=timeout)
+    r.raise_for_status()
+    o = r.json().get("VSXObjects") or []
+    if isinstance(o, dict):
+        o = o.get("VSXObject", [])
+    if isinstance(o, dict):
+        o = [o]
+
+    def num(x):
+        try:
+            return float(x)
+        except (TypeError, ValueError):
+            return np.nan
+    rows = [dict(Name=x.get("Name", ""), Type=x.get("VariabilityType", ""), Period=num(x.get("Period")),
+                 _RAJ2000=num(x.get("RA2000")), _DEJ2000=num(x.get("Declination2000"))) for x in o]
+    df = pd.DataFrame(rows, columns=["Name", "Type", "Period", "_RAJ2000", "_DEJ2000"])
+    return df.dropna(subset=["_RAJ2000", "_DEJ2000"])
+
+
+def _gaia_tap(adql, timeout):
+    import io
+    import requests
+    last = None
+    for attempt in range(3):                     # the archive returns 503s when busy
+        try:
+            r = requests.post(GAIA_ARCHIVE_TAP, timeout=timeout,
+                              data=dict(REQUEST="doQuery", LANG="ADQL", FORMAT="csv", QUERY=adql))
+            r.raise_for_status()
+            return pd.read_csv(io.StringIO(r.text), dtype={"Source": str})
+        except Exception as e:  # noqa: BLE001
+            last = e
+            if attempt < 2:
+                time.sleep(15 * (attempt + 1))
+    raise last
+
+
+def _cone(ra, dec, rdeg, a="g"):
+    return f"1 = CONTAINS(POINT({a}.ra, {a}.dec), CIRCLE({ra:.6f}, {dec:.6f}, {rdeg:.6f}))"
+
+
+def _top(row_limit):
+    return f"TOP {int(row_limit)} " if row_limit and row_limit > 0 else ""
+
+
+def _fb_gaia_class(ra, dec, rdeg, row_limit, timeout):
+    return _gaia_tap(f"""SELECT {_top(row_limit)}c.source_id AS "Source", c.best_class_name AS "Class",
+  c.best_class_score AS "ClassSc", g.ra AS "_RAJ2000", g.dec AS "_DEJ2000"
+FROM gaiadr3.vari_classifier_result AS c JOIN gaiadr3.gaia_source AS g ON g.source_id = c.source_id
+WHERE {_cone(ra, dec, rdeg)}""", timeout)
+
+
+def _fb_gaia_eb(ra, dec, rdeg, row_limit, timeout):
+    return _gaia_tap(f"""SELECT {_top(row_limit)}e.source_id AS "Source", e.frequency AS "Freq",
+  g.ra AS "_RAJ2000", g.dec AS "_DEJ2000"
+FROM gaiadr3.vari_eclipsing_binary AS e JOIN gaiadr3.gaia_source AS g ON g.source_id = e.source_id
+WHERE {_cone(ra, dec, rdeg)}""", timeout)
+
+
+def _fb_gaia_source(ra, dec, rdeg, row_limit, timeout):
+    return _gaia_tap(f"""SELECT {_top(row_limit)}g.source_id AS "Source", g.ra AS "RA_ICRS", g.dec AS "DE_ICRS",
+  g.phot_g_mean_mag AS "Gmag", g.ra AS "_RAJ2000", g.dec AS "_DEJ2000"
+FROM gaiadr3.gaia_source AS g WHERE {_cone(ra, dec, rdeg)}""", timeout)
+
+
+_FALLBACKS = {"B/vsx/vsx": ("VSX API (vsx.aavso.org)", _fb_vsx),
+              "I/358/vclassre": ("ESA Gaia archive", _fb_gaia_class),
+              "I/358/veb": ("ESA Gaia archive", _fb_gaia_eb),
+              "I/355/gaiadr3": ("ESA Gaia archive", _fb_gaia_source)}
+_fb_state = {"fails": {}, "reported": set()}
+
+
+def _fallback_query(catalog, coord, radius, row_limit, timeout):
+    from astropy.table import Table
+    name, fn = _FALLBACKS[catalog]
+    if _fb_state["fails"].get(catalog, 0) >= VIZ_MAX_FAILS:
+        return None
+    try:
+        df = fn(coord.ra.deg, coord.dec.deg, radius.to("deg").value, row_limit, max(timeout, 60))
+    except Exception as e:  # noqa: BLE001
+        _fb_state["fails"][catalog] = _fb_state["fails"].get(catalog, 0) + 1
+        print(f"\n  fallback for {catalog} ({name}) failed: {type(e).__name__}: {str(e)[:120]}", flush=True)
+        return None
+    _fb_state["fails"][catalog] = 0
+    if catalog not in _fb_state["reported"]:
+        _fb_state["reported"].add(catalog)
+        print(f"\n  (VizieR down: {catalog} taken from the {name})", flush=True)
+    return [Table.from_pandas(df)] if len(df) else []
 
 
 def vizier_cone(catalog, ra, dec, radius_as, columns=("**",), row_limit=50):
