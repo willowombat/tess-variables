@@ -410,7 +410,8 @@ def read_fits_lc(path):
 # the next is tried, and the first one that works is used for the rest of the run.
 VIZIER_SERVERS = ["vizier.cds.unistra.fr", "vizier.cfa.harvard.edu", "vizier.nao.ac.jp",
                   "vizier.iucaa.in", "vizier.u-strasbg.fr"]
-_viz_state = {"good": None, "reported": set()}
+_viz_state = {"good": None, "reported": set(), "fails": {}, "gave_up": False}
+VIZ_MAX_FAILS = 2   # after this many failures a mirror is skipped for the rest of the run
 
 
 def viz_query(catalog, coord, radius, columns=("**",), row_limit=50, timeout=30):
@@ -421,6 +422,15 @@ def viz_query(catalog, coord, radius, columns=("**",), row_limit=50, timeout=30)
     from astroquery.vizier import Vizier
     servers = ([_viz_state["good"]] if _viz_state["good"] else []) + \
               [s for s in VIZIER_SERVERS if s != _viz_state["good"]]
+    # Circuit breaker: when every mirror is down, each query would otherwise wait out
+    # every mirror's timeout (minutes per star), and a field runs out of time.
+    servers = [s for s in servers if _viz_state["fails"].get(s, 0) < VIZ_MAX_FAILS]
+    if not servers:
+        if not _viz_state["gave_up"]:
+            _viz_state["gave_up"] = True
+            print("\n  VizieR looks down on every mirror; skipping further VizieR queries "
+                  "this run (those checks are marked 'query failed').", flush=True)
+        return None
     for server in servers:
         try:
             v = Vizier(columns=list(columns), row_limit=row_limit, timeout=timeout,
@@ -429,8 +439,10 @@ def viz_query(catalog, coord, radius, columns=("**",), row_limit=50, timeout=30)
             if _viz_state["good"] != server:
                 print(f"\n  (using VizieR server {server})", flush=True)
             _viz_state["good"] = server
+            _viz_state["fails"][server] = 0
             return r
         except Exception as e:
+            _viz_state["fails"][server] = _viz_state["fails"].get(server, 0) + 1
             if server not in _viz_state["reported"]:
                 _viz_state["reported"].add(server)
                 print(f"\n  VizieR server {server} failed: {type(e).__name__}: {str(e)[:120]}",
